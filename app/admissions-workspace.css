@@ -238,9 +238,123 @@
   flex: 0 0 15px;
 }
 
+/* Keep the navigation on the viewport edge and let the tables use the remaining width. */
+@media screen and (min-width: 1061px) {
+  html:not(.mobile-build) .admissions-dashboard .workspace {
+    --table-caption: clamp(13px, 0.48vw + 7px, 15px);
+    --table-text: clamp(14px, 0.55vw + 8px, 17px);
+    --table-emphasis: clamp(15px, 0.6vw + 8px, 18px);
+    --table-gutter: clamp(12px, 1.1vw, 24px);
+  }
+
+  html:not(.mobile-build) .workspace .data-table :is(th, .sort-button),
+  html:not(.mobile-build) .workspace :is(
+    .change-card-heading span, .change-card-unit, .change-period h4,
+    .method-department-cell small, .department-cell small, .filter-field > span,
+    .method-summary-value > span, .method-summary-metrics > span,
+    .result-stat-pair > :is(.compact-sort-value, .compact-static-value) > span
+  ) {
+    font-size: var(--table-caption);
+    line-height: 1.4;
+  }
+
+  html:not(.mobile-build) .workspace :is(.method-row, .result-primary) td,
+  html:not(.mobile-build) .workspace :is(
+    .change-card .change-content p, .method-secondary-grid strong,
+    .result-secondary-grid strong, .method-detail-lines, .result-detail-lines
+  ) {
+    font-size: var(--table-text);
+    line-height: 1.45;
+  }
+
+  html:not(.mobile-build) .workspace :is(
+    .change-card-heading h3, .data-table .table-link, .department-cell > strong,
+    .method-department-cell > span, .method-summary-grid strong,
+    .result-stat-pair > :is(.compact-sort-value, .compact-static-value) > strong
+  ) {
+    font-size: var(--table-emphasis);
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  html:not(.mobile-build) .workspace .data-table :is(
+    .table-link, .department-cell, .method-department-cell, .exam-cell, .track-cell,
+    .method-department-cell > span, .method-summary-value strong
+  ) {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  html:not(.mobile-build) .workspace .result-stat-pair strong,
+  html:not(.mobile-build) .workspace .method-department-cell small {
+    white-space: nowrap;
+  }
+
+  /* No horizontal scrolling on desktop. Use the same column widths for heading and body. */
+  html:not(.mobile-build) .workspace .ratio-table :is(thead, .method-row) :is(th, td):nth-child(n) {
+    position: static;
+    min-width: 0;
+    max-width: none;
+    box-shadow: none;
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table .method-department-cell {
+    display: table-cell;
+  }
+
+  html:not(.mobile-build) .workspace .method-department-cell > :is(span, small) {
+    display: block;
+  }
+
+  html:not(.mobile-build) .workspace .method-department-cell small {
+    color: var(--primary);
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table thead th.resizable-head:nth-child(6) {
+    position: relative;
+    width: var(--department-column-width);
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table .column-resizer {
+    left: 0;
+    right: auto;
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table .column-resizer::after {
+    background: var(--border);
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table .column-resizer:is(:hover, :focus-visible)::after {
+    background: var(--primary);
+  }
+
+  html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(1) { width: 9%; }
+  html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(2) { width: calc(35% - var(--department-column-width) / 2); }
+  html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(3) { width: 11%; }
+  html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(4) { width: calc(34% - var(--department-column-width) / 2); }
+  html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(5) { width: 11%; }
+
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(1) { width: 9%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(3) { width: 21%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(4) { width: 11%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(5) { width: 38%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(6) { width: 12%; }
+
+  html:not(.mobile-build) .workspace .result-summary-grid {
+    gap: 8px;
+    padding: 6px 9px;
+  }
+
+  html:not(.mobile-build) .workspace .change-card .change-content p {
+    word-break: keep-all;
+    text-wrap: pretty;
+  }
+}
+
 @media (min-width: 1200px) {
   .admissions-dashboard .site-shell:has(> .workspace[data-orientation='vertical']) {
-    padding-block: 0 !important;
+    padding: 0 !important;
   }
 
   .admissions-dashboard .site-shell > .workspace[data-orientation='vertical'] {
@@ -249,7 +363,7 @@
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
     grid-template-rows: minmax(66px, auto) 1fr;
     min-height: 100dvh;
-    border-block: 0;
+    border: 0;
     border-radius: 0;
   }
 
@@ -358,13 +472,13 @@
   .admissions-dashboard .workspace[data-orientation='vertical'] > .masthead {
     grid-row: 1;
     justify-content: space-between;
-    margin-inline: 18px;
+    margin-inline: var(--table-gutter);
   }
 
   .admissions-dashboard .workspace[data-orientation='vertical'] > .tab-stack {
     grid-row: 2;
     align-self: start;
-    padding: 14px 18px 18px;
+    padding: 14px var(--table-gutter) 18px;
   }
 }
 

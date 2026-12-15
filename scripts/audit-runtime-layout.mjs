@@ -182,6 +182,8 @@ async function auditSidebarInteraction(cdp, screenshot) {
     return {
       width: body.width,
       railWidth: frame.width,
+      left: body.left,
+      gutterRight: document.documentElement.clientWidth - main.right,
       viewportHeight: innerHeight,
       top: body.top,
       bottom: body.bottom,
@@ -222,11 +224,15 @@ async function auditSidebarInteraction(cdp, screenshot) {
     state.menuIconY === collapsed.menuIconY,
   );
   return {
+    left: collapsed.left,
+    gutterRight: collapsed.gutterRight,
     collapsed: collapsed.width,
     hovered: hovered.width,
     keyboard: keyboard.width,
     stable,
     passes: collapsed.width === collapsed.railWidth && !collapsed.labelVisible &&
+      collapsed.gutterRight >= 0 && collapsed.gutterRight <= 25 &&
+      [collapsed, hovered, keyboard].every((state) => Math.abs(state.left) < 1) &&
       collapsed.top <= 1 && collapsed.bottom >= collapsed.viewportHeight - 1 &&
       hovered.width > collapsed.width && hovered.labelVisible &&
       left.width === collapsed.width && !left.labelVisible &&

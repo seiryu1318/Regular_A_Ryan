@@ -4599,11 +4599,9 @@ html.mobile-build .result-secondary-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* 넓은 화면에서도 읽는 폭을 일정하게 유지한다. */
+/* 가로 메뉴가 보이는 작은 PC 창의 바깥 여백 */
 html:not(.mobile-build) .site-shell {
   width: 100%;
-  max-width: 1180px;
-  margin-inline: auto;
   padding: 10px 16px 16px !important;
 }
 html:not(.mobile-build) .masthead {

@@ -566,7 +566,7 @@ export default function Home() {
     direction: 'asc',
   });
   const [showPractical, setShowPractical] = useState(false);
-  const [departmentColumnWidth, setDepartmentColumnWidth] = useState(250);
+  const [departmentColumnWidth, setDepartmentColumnWidth] = useState(30);
   const [changeListBatch, setChangeListBatch] = useState(1);
   const [recordListBatch, setRecordListBatch] = useState(1);
   const [profileListBatch, setProfileListBatch] = useState(1);
@@ -1800,7 +1800,7 @@ export default function Home() {
                 className="data-table ratio-table"
                 style={
                   {
-                    '--department-column-width': `${departmentColumnWidth}px`,
+                    '--department-column-width': `${departmentColumnWidth}%`,
                   } as React.CSSProperties
                 }
               >
@@ -3130,7 +3130,6 @@ function SortableHead({
             : 'descending'
           : 'none'
       }
-      style={width ? { width, minWidth: width, maxWidth: width } : undefined}
     >
       <button
         className={`sort-button ${align === 'right' ? 'justify-end' : ''}`}
@@ -3147,9 +3146,18 @@ function SortableHead({
           onPointerDown={(event) =>
             startColumnResize(event, width, onWidthChange)
           }
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+              event.preventDefault();
+              onWidthChange(Math.min(39, Math.max(22, width + (event.key === 'ArrowLeft' ? 1 : -1))));
+            } else if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onWidthChange(30);
+            }
+          }}
           onDoubleClick={(event) => {
             event.stopPropagation();
-            onWidthChange(220);
+            onWidthChange(30);
           }}
         />
       )}
@@ -3164,6 +3172,8 @@ function startColumnResize(
 ) {
   event.preventDefault();
   event.stopPropagation();
+  const tableWidth = event.currentTarget.closest('table')?.getBoundingClientRect().width;
+  if (!tableWidth) return;
   const startX = event.clientX;
   const previousCursor = document.body.style.cursor;
   const previousSelection = document.body.style.userSelect;
@@ -3172,7 +3182,7 @@ function startColumnResize(
 
   const move = (moveEvent: PointerEvent) => {
     onWidthChange(
-      Math.min(560, Math.max(140, width + moveEvent.clientX - startX)),
+      Math.min(39, Math.max(22, width + (100 * (startX - moveEvent.clientX)) / tableWidth)),
     );
   };
   const stop = () => {
@@ -3180,7 +3190,9 @@ function startColumnResize(
     document.body.style.userSelect = previousSelection;
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', stop);
+    window.removeEventListener('pointercancel', stop);
   };
+  window.addEventListener('pointercancel', stop);
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', stop, { once: true });
 }
