@@ -198,6 +198,7 @@
 
 .admissions-dashboard .workspace > .tab-stack {
   min-width: 0;
+  align-content: start;
   padding: 12px;
 }
 
@@ -213,38 +214,252 @@
   box-shadow: var(--workspace-shadow);
 }
 
+.admissions-dashboard .workspace .change-category-tabs {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+
+.admissions-dashboard .change-category-tabs [role='tab']::after {
+  content: none;
+}
+
 .admissions-dashboard .workspace .change-category-tabs [role='tab'] {
+  display: grid;
+  grid-template-areas: 'icon label count';
+  grid-template-columns: auto auto auto;
+  align-items: center;
   justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  height: auto;
   border-radius: 8px;
 }
 
-.admissions-dashboard .workspace .change-category-tabs [role='tab'][aria-selected='true'] {
-  border-color: var(--workspace-edge);
+.admissions-dashboard .change-category-tabs [role='tab'] > svg {
+  grid-area: icon;
+  width: 22px;
+  height: 22px;
+}
+
+.admissions-dashboard .change-category-tabs [data-section='timing'] > svg {
+  width: 26px;
+  height: 26px;
+}
+
+.admissions-dashboard .change-tab-label {
+  grid-area: label;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.admissions-dashboard .change-tab-count {
+  grid-area: count;
+  border-radius: 6px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.admissions-dashboard .change-topics {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.admissions-dashboard .change-topics button {
+  display: inline-flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  min-height: 40px;
+  padding: 5px 12px;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.admissions-dashboard .change-topics svg {
+  width: 18px;
+  height: 18px;
+}
+
+.admissions-dashboard .change-topics button span {
+  font-variant-numeric: tabular-nums;
+}
+
+.admissions-dashboard .change-topics button:hover {
+  color: var(--primary);
+}
+
+.admissions-dashboard .workspace .change-category-tabs [role='tab'][aria-selected='true'],
+.admissions-dashboard .change-topics button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--workspace-active-text) 35%, var(--workspace-edge));
   background: var(--workspace-active);
   color: var(--workspace-active-text);
 }
 
-.admissions-dashboard .change-tab-label {
-  display: inline-flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
+.admissions-dashboard .change-category-tabs [aria-selected='true'] .change-tab-count {
+  background: var(--card);
 }
 
-.admissions-dashboard .change-tab-label svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
+.admissions-dashboard :is(.change-category-tabs, .change-topics) button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
-/* Keep the navigation on the viewport edge and let the tables use the remaining width. */
-@media screen and (min-width: 1061px) {
-  html:not(.mobile-build) .admissions-dashboard .workspace {
-    --table-caption: clamp(13px, 0.48vw + 7px, 15px);
-    --table-text: clamp(14px, 0.55vw + 8px, 17px);
-    --table-emphasis: clamp(15px, 0.6vw + 8px, 18px);
-    --table-gutter: clamp(12px, 1.1vw, 24px);
+.admissions-dashboard .workspace .data-table .group-light {
+  width: 1.75em;
+  height: 1.75em;
+  font-size: clamp(13px, 0.5vw + 7px, 16px);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.admissions-dashboard .workspace .data-table .group-cell {
+  padding-inline: 3px;
+}
+
+.admissions-dashboard .workspace .data-table .group-light.is-on {
+  box-shadow: none;
+}
+
+.admissions-dashboard .group-light.is-on.group-가 { background: #c73842; }
+.admissions-dashboard .group-light.is-on.group-나 { background: #f7bf41; color: #442800; }
+.admissions-dashboard .group-light.is-on.group-다 { background: #08794e; }
+
+@media (max-width: 600px) {
+  .admissions-dashboard .workspace .change-category-tabs [role='tab'] {
+    grid-template-areas: 'icon count' 'label label';
+    grid-template-columns: auto auto;
+    grid-template-rows: 26px auto;
+    gap: 4px;
+    padding: 6px 2px;
+  }
+
+  .admissions-dashboard .change-tab-label {
+    font-size: clamp(12px, 3.6vw, 14px);
+  }
+
+  .admissions-dashboard .change-tab-count {
+    font-size: 13px;
+  }
+
+  .admissions-dashboard .change-topics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admissions-dashboard .change-topics button {
+    padding-inline: 3px;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .admissions-dashboard .workspace .results-table-compact .result-primary {
+    grid-template-columns: 46px 42px minmax(0, 1fr) auto;
+  }
+
+  .admissions-dashboard .workspace .results-table-compact .result-primary td:nth-child(-n+3) {
+    padding-inline: 2px;
+  }
+
+  .admissions-dashboard .workspace .data-table .table-link {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .admissions-dashboard .workspace .ratio-table .method-row {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+  }
+
+  .admissions-dashboard .workspace .ratio-table .method-row td:nth-child(2) {
+    padding-inline: 1px;
+  }
+}
+
+@media (max-width: 420px) {
+  .admissions-dashboard .filter-panel:not(.changes-filter-panel) .search-input[data-slot='input']:placeholder-shown {
+    padding-inline-end: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .admissions-dashboard .workspace .results-table-compact .result-primary {
+    grid-template-columns: 1fr 1fr auto;
+    grid-template-areas: 'year region group' 'university university university' 'department department track';
+  }
+}
+
+@media screen and (min-width: 960px) {
+  html:not(.mobile-build) .admissions-dashboard .results-filter-panel {
+    grid-template-columns: minmax(290px, 1.7fr) repeat(4, minmax(110px, 1fr));
+  }
+}
+
+/* PC typography also applies to portrait windows. The mobile build keeps its own scale. */
+@media screen and (min-width: 761px) {
+  html:not(.mobile-build) .admissions-dashboard {
+    --table-caption: clamp(14px, 0.48vw + 9px, 17px);
+    --table-text: clamp(15px, 0.55vw + 10px, 19px);
+    --table-emphasis: clamp(16px, 0.6vw + 10px, 20px);
+    --control-text: clamp(14px, 0.35vw + 10px, 16px);
+  }
+
+  html:not(.mobile-build) .admissions-dashboard .workspace :is(
+    .filter-field select, .disclosure-trigger, .change-tab-label,
+    .change-card-heading a, .ratio-legend span, .method-detail-lines p,
+    .result-detail-lines p, .result-detail-lines a, .method-detail-lines strong,
+    .method-secondary-grid .method-summary-value > span, .result-secondary-grid > * > span
+  ),
+  html:not(.mobile-build) .admissions-dashboard .workspace > .masthead .header-actions
+    :is(.navigation-button, .header-tools-menu > summary) {
+    font-size: var(--control-text);
+  }
+
+  html:not(.mobile-build) .admissions-dashboard .filter-panel:not(.changes-filter-panel)
+    .search-input[data-slot='input']:placeholder-shown {
+    padding-inline-end: 10px;
+  }
+
+  html:not(.mobile-build) .admissions-dashboard .search-input {
+    font-size: clamp(16px, 0.25vw + 13px, 18px);
+  }
+
+  html:not(.mobile-build) .workspace :is(.result-detail-lines, .method-detail-lines) p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+
+  html:not(.mobile-build) .workspace .result-detail-lines p strong {
+    flex: none;
+  }
+
+  html:not(.mobile-build) .admissions-dashboard :is(
+    .detail-dialog-head p, .detail-block h3, .score-detail-grid span, .dialog-links a
+  ) {
+    font-size: 14px;
+  }
+
+  html:not(.mobile-build) .admissions-dashboard .detail-block p {
+    font-size: 15px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  html:not(.mobile-build) .admissions-dashboard :is(.detail-dialog-head h2, .score-detail-grid strong) {
+    font-size: 19px;
+  }
+
+  html:not(.mobile-build) .admissions-dashboard .schedule-list :is(strong, span) {
+    font-size: clamp(18px, 0.5vw + 13px, 20px);
   }
 
   html:not(.mobile-build) .workspace .data-table :is(th, .sort-button),
@@ -286,9 +501,25 @@
     overflow-wrap: anywhere;
   }
 
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(1) { width: 9%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(3) { width: 21%; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(4) { width: max(11%, 84px); }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(5) { width: auto; }
+  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(6) { width: 12%; }
+
   html:not(.mobile-build) .workspace .result-stat-pair strong,
   html:not(.mobile-build) .workspace .method-department-cell small {
     white-space: nowrap;
+  }
+}
+
+/* Keep the navigation on the viewport edge and let the tables use the remaining width. */
+@media screen and (min-width: 1061px) {
+  html:not(.mobile-build) .admissions-dashboard .workspace {
+    --table-caption: clamp(15px, 0.48vw + 9px, 17px);
+    --table-text: clamp(16px, 0.55vw + 10px, 19px);
+    --table-emphasis: clamp(17px, 0.6vw + 10px, 20px);
+    --table-gutter: clamp(12px, 1.1vw, 24px);
   }
 
   /* No horizontal scrolling on desktop. Use the same column widths for heading and body. */
@@ -334,12 +565,6 @@
   html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(3) { width: 11%; }
   html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(4) { width: calc(34% - var(--department-column-width) / 2); }
   html:not(.mobile-build) .workspace .ratio-table thead th:nth-child(5) { width: 11%; }
-
-  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(1) { width: 9%; }
-  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(3) { width: 21%; }
-  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(4) { width: 11%; }
-  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(5) { width: 38%; }
-  html:not(.mobile-build) .workspace .results-table-compact thead th:nth-child(6) { width: 12%; }
 
   html:not(.mobile-build) .workspace .result-summary-grid {
     gap: 8px;
@@ -443,6 +668,7 @@
   .admissions-dashboard .workspace[data-orientation='vertical'] .tabs-list[aria-label='정시모집 메뉴'] [role='tab'] {
     justify-content: flex-start;
     gap: 10px;
+    font-size: 15px;
     padding-inline: 20px;
     border-radius: 0;
     text-align: start;
@@ -517,12 +743,6 @@
 
   .admissions-dashboard .workspace > .tab-stack {
     padding: 9px;
-  }
-
-  .admissions-dashboard .change-tab-label svg {
-    width: 12px;
-    height: 12px;
-    flex-basis: 12px;
   }
 }
 

@@ -16,6 +16,10 @@ import {
   CalendarClock,
   CalendarDays,
   ChartNoAxesColumnIncreasing,
+  ChartPie,
+  ClipboardList,
+  GraduationCap,
+  LayoutGrid,
   ChevronDown,
   Download,
   ExternalLink,
@@ -118,11 +122,27 @@ type ChangeRow = {
 };
 
 const CHANGE_SECTIONS = [
-  { value: 'quota', label: '모집인원 변동', icon: Users },
-  { value: 'timing', label: '모집군(모집시기) 변동', icon: CalendarClock },
-  { value: 'other', label: '기타 변동', icon: SlidersHorizontal },
+  { value: 'quota', label: '모집인원 변동', short: '모집인원', icon: Users },
+  { value: 'timing', label: '모집군(모집시기) 변동', short: '모집군·시기', icon: CalendarClock },
+  { value: 'other', label: '기타 변동', short: '기타 변동', icon: SlidersHorizontal },
 ] as const;
 type ChangeSection = (typeof CHANGE_SECTIONS)[number]['value'];
+const CHANGE_TOPICS = [
+  { name: '전체', icon: LayoutGrid },
+  { name: '반영비율', icon: ChartPie },
+  { name: '전형방법', icon: ClipboardList },
+  { name: '모집단위', icon: GraduationCap },
+  { name: '기타', icon: SlidersHorizontal },
+] as const;
+type ChangeTopic = (typeof CHANGE_TOPICS)[number]['name'];
+
+function changeTopicFor(row: ChangeRow): ChangeTopic {
+  if (row.category.includes('반영비율')) return '반영비율';
+  if (/전형방법|선발배수/.test(row.category)) return '전형방법';
+  if (row.category.includes('모집단위')) return '모집단위';
+  return '기타';
+}
+
 const QUOTA_CHANGE_IDS = new Set([2, 20, 42, 68]);
 const TIMING_CHANGE_IDS = new Set([3, 6, 7, 22, 23, 28, 47, 75, 80]);
 
@@ -542,6 +562,7 @@ export default function Home() {
 
   const [changeQuery, setChangeQuery] = useState('');
   const [changeUniversity, setChangeUniversity] = useState('전체');
+  const [changeTopic, setChangeTopic] = useState<ChangeTopic>('전체');
   const [changeSection, setChangeSection] = useState<ChangeSection>('quota');
   const [changeSort, setChangeSort] = useState<SortState>({
     key: 'u',
@@ -853,7 +874,20 @@ export default function Home() {
     for (const row of sorted) grouped[changeSectionFor(row)].push(row);
     return grouped;
   }, [changeQuery, changeSearchIndex, changeSort, changeUniversity]);
-  const changeRows = changeRowsBySection[changeSection];
+  // Keep the original section totals and sort order when a topic is selected.
+  const topicCounts = useMemo(() => {
+    const rows = changeRowsBySection.other;
+    const counts = new Map<ChangeTopic, number>([['전체', rows.length]]);
+    for (const row of rows) {
+      const topic = changeTopicFor(row);
+      counts.set(topic, (counts.get(topic) ?? 0) + 1);
+    }
+    return counts;
+  }, [changeRowsBySection]);
+  const changeRows =
+    changeSection === 'other' && changeTopic !== '전체'
+      ? changeRowsBySection.other.filter((row) => changeTopicFor(row) === changeTopic)
+      : changeRowsBySection[changeSection];
 
   const matchingProfiles = useMemo(() => {
     const terms = searchTerms(profileQuery);
@@ -1044,6 +1078,7 @@ export default function Home() {
     if (tab === 'changes') {
       setChangeQuery('');
       setChangeUniversity('전체');
+      setChangeTopic('전체');
       setChangeSort({ key: 'u', direction: 'asc' });
       setChangeListBatch(1);
       setRecordListBatch(1);
@@ -1381,6 +1416,7 @@ export default function Home() {
               value={changeSection}
               onValueChange={(value: ChangeSection) => {
                 setChangeSection(value);
+                setChangeTopic('전체');
                 setChangeListBatch(1);
               }}
               className="change-workspace"
@@ -1389,12 +1425,17 @@ export default function Home() {
                 aria-label="정시 변동 카테고리"
                 className="change-category-tabs"
               >
-                {CHANGE_SECTIONS.map(({ value, label, icon: Icon }) => (
-                  <TabsTrigger key={value} value={value} aria-label={label}>
-                    <span className="change-tab-label">
-                      <Icon aria-hidden="true" />
-                      {label}
-                    </span>
+                {CHANGE_SECTIONS.map(({ value, label, short, icon: Icon }) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    aria-label={label}
+                    aria-description={`${changeRowsBySection[value].length}건`}
+                    title={label}
+                    data-section={value}
+                  >
+                    <Icon aria-hidden="true" />
+                    <span className="change-tab-label">{short}</span>
                     <span className="change-tab-count" aria-hidden="true">
                       {changeRowsBySection[value].length}
                     </span>
@@ -1407,6 +1448,7 @@ export default function Home() {
                   value={changeQuery}
                   onChange={(value) => {
                     setChangeQuery(value);
+                    setChangeTopic('전체');
                     setChangeListBatch(1);
                   }}
                   placeholder="대학, 전형, 모집단위 검색"
@@ -1416,6 +1458,7 @@ export default function Home() {
                   value={changeUniversity}
                   onChange={(value) => {
                     setChangeUniversity(value);
+                    setChangeTopic('전체');
                     setChangeListBatch(1);
                   }}
                   options={changeUniversities}
@@ -1513,6 +1556,27 @@ export default function Home() {
                     </details>
                   )}
 
+                  {value === 'other' && topicCounts.size > 2 && (
+                    <fieldset className="change-topics" aria-label="기타 변동 세부 분류">
+                      {CHANGE_TOPICS.map(({ name, icon: Icon }) =>
+                        topicCounts.has(name) ? (
+                          <button
+                            key={name}
+                            type="button"
+                            aria-pressed={changeTopic === name}
+                            onClick={() => {
+                              setChangeTopic(name);
+                              setChangeListBatch(1);
+                            }}
+                          >
+                            <Icon aria-hidden="true" />
+                            {name}
+                            <span>{topicCounts.get(name)}</span>
+                          </button>
+                        ) : null,
+                      )}
+                    </fieldset>
+                  )}
                   <section className="changes-list-section" aria-label={label}>
                     {value === changeSection &&
                       (changeRows.length === 0 ? (
@@ -3260,9 +3324,9 @@ function AdmissionGroupLights({ group }: { group: string }) {
   return (
     <span
       className="admission-group-lights"
-      aria-label={group || '모집군 없음'}
       title={group || '모집군 없음'}
     >
+      <span className="sr-only">{group || '모집군 없음'}</span>
       {['가', '나', '다'].map((item) => (
         <span
           key={item}
