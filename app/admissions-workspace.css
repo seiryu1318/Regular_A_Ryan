@@ -1,0 +1,428 @@
+/* The workspace frame adapts independently of the admissions tables. */
+.admissions-dashboard {
+  --workspace-background: #f7f8fb;
+  --workspace-edge: #dce3eb;
+  --workspace-active: #e9efff;
+  --workspace-active-text: #244c9c;
+  --workspace-shadow: 0 2px 9px #1e365d0a;
+}
+
+.dark .admissions-dashboard {
+  --workspace-background: #091a22;
+  --workspace-edge: #27424f;
+  --workspace-active: #14364a;
+  --workspace-active-text: #b1e4ff;
+  --workspace-shadow: none;
+}
+
+.admissions-dashboard .site-shell {
+  padding: clamp(8px, 1.2vw, 20px);
+}
+
+.admissions-dashboard .site-shell > .workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  align-content: start;
+  gap: 0;
+  min-height: calc(100vh - clamp(16px, 2.4vw, 40px));
+  padding: 0;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 16px;
+  background: var(--workspace-background);
+  box-shadow: var(--workspace-shadow);
+}
+
+.admissions-dashboard :is(.workspace-rail, .workspace-rail-body) {
+  display: contents;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .workspace-brand {
+  justify-content: center;
+  padding: 16px 12px 12px;
+  color: var(--foreground);
+}
+
+.admissions-dashboard .workspace-brand .brand-logo {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-width: 2px;
+  box-shadow: 0 0 0 1px var(--workspace-edge);
+}
+
+.admissions-dashboard .workspace-brand .brand-title {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  text-align: center;
+}
+
+.admissions-dashboard .workspace-brand h1 {
+  margin: 0;
+  font-size: clamp(17px, 4.7vw, 26px);
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+}
+
+.admissions-dashboard .workspace-brand .release-version {
+  color: #187770;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.dark .admissions-dashboard .workspace-brand .release-version {
+  color: #7ddbd0;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: auto;
+  height: auto;
+  gap: 5px;
+  margin: 0 12px;
+  padding: 4px;
+  overflow: visible;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 11px;
+  background: var(--card) !important;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list [role='tab'] {
+  justify-content: center;
+  gap: 7px;
+  height: 42px;
+  min-width: 0;
+  padding: 0 7px;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list [role='tab']::after {
+  content: none;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list [role='tab'] > svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list [role='tab']:hover {
+  background: var(--muted) !important;
+  color: var(--foreground);
+}
+
+.admissions-dashboard .workspace .workspace-rail-body > .tabs-list [role='tab'][aria-selected='true'] {
+  background: var(--workspace-active) !important;
+  color: var(--workspace-active-text);
+}
+
+.admissions-dashboard .workspace > .masthead {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 20px;
+  min-width: 0;
+  min-height: 57px;
+  margin: 0 12px;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid var(--workspace-edge);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+
+.admissions-dashboard .workspace-heading {
+  color: var(--foreground);
+  font-size: clamp(16px, 2.5vw, 23px);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.admissions-dashboard .workspace > .masthead .header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: auto;
+  max-width: 100%;
+  gap: 6px;
+}
+
+.admissions-dashboard .workspace > .masthead .header-actions
+  :is(.navigation-button, .header-tools-menu > summary) {
+  min-height: 40px;
+  height: auto;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--workspace-edge);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 740;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.admissions-dashboard .workspace > .masthead .header-actions
+  :is(.navigation-button, .header-tools-menu > summary):hover,
+.admissions-dashboard .workspace > .masthead .header-tools-menu[open] > summary {
+  background: var(--workspace-active);
+  color: var(--workspace-active-text);
+}
+
+.admissions-dashboard .masthead .header-actions
+  :is(.navigation-button, .header-tools-menu > summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.admissions-dashboard .masthead .header-tools-menu .disclosure-trigger > svg {
+  color: currentColor;
+}
+
+.admissions-dashboard .workspace > .tab-stack {
+  min-width: 0;
+  padding: 12px;
+}
+
+.admissions-dashboard .workspace > .tab-stack[hidden] {
+  display: none;
+}
+
+.admissions-dashboard .workspace .data-panel,
+.admissions-dashboard .workspace .filter-panel,
+.admissions-dashboard .workspace .change-category-tabs {
+  border-color: var(--workspace-edge);
+  border-radius: 11px;
+  box-shadow: var(--workspace-shadow);
+}
+
+.admissions-dashboard .workspace .change-category-tabs [role='tab'] {
+  justify-content: center;
+  border-radius: 8px;
+}
+
+.admissions-dashboard .workspace .change-category-tabs [role='tab'][aria-selected='true'] {
+  border-color: var(--workspace-edge);
+  background: var(--workspace-active);
+  color: var(--workspace-active-text);
+}
+
+.admissions-dashboard .change-tab-label {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.admissions-dashboard .change-tab-label svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+}
+
+@media (min-width: 1200px) {
+  .admissions-dashboard .site-shell:has(> .workspace[data-orientation='vertical']) {
+    padding-block: 0 !important;
+  }
+
+  .admissions-dashboard .site-shell > .workspace[data-orientation='vertical'] {
+    --rail-width: 60px;
+    --rail-expanded-width: 210px;
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    grid-template-rows: minmax(66px, auto) 1fr;
+    min-height: 100dvh;
+    border-block: 0;
+    border-radius: 0;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] > .workspace-rail {
+    position: sticky;
+    z-index: 40;
+    top: 0;
+    display: block;
+    grid-column: 1;
+    grid-row: 1 / -1;
+    align-self: start;
+    height: 100dvh;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-rail-body {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    display: flex;
+    flex-direction: column;
+    width: var(--rail-width);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding-block: 10px;
+    border-inline-end: 1px solid var(--workspace-edge);
+    background: var(--card);
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical']
+    .workspace-rail:is(:hover, :has(:focus-visible)) > .workspace-rail-body {
+    width: var(--rail-expanded-width);
+    box-shadow: 8px 0 24px #1e365d1a;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-brand {
+    flex: none;
+    justify-content: flex-start;
+    height: 50px;
+    gap: 9px;
+    margin: 0 6px 6px;
+    padding: 6px 7px;
+    border-radius: 8px;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-brand:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-brand .brand-logo {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-brand .brand-title {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    text-align: start;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-brand h1 {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-rail-body > .tabs-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .tabs-list[aria-label='정시모집 메뉴'] [role='tab'] {
+    justify-content: flex-start;
+    gap: 10px;
+    padding-inline: 20px;
+    border-radius: 0;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical']
+    .tabs-list[aria-label='정시모집 메뉴'] [role='tab']:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] .workspace-rail
+    :is(.brand-title, .workspace-tab-label) {
+    overflow: hidden;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical']
+    .workspace-rail:not(:hover, :has(:focus-visible)) :is(.brand-title, .workspace-tab-label) {
+    max-width: 0;
+    opacity: 0;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] > :is(.masthead, .tab-stack) {
+    grid-column: 2;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] > .masthead {
+    grid-row: 1;
+    justify-content: space-between;
+    margin-inline: 18px;
+  }
+
+  .admissions-dashboard .workspace[data-orientation='vertical'] > .tab-stack {
+    grid-row: 2;
+    align-self: start;
+    padding: 14px 18px 18px;
+  }
+}
+
+@media (max-width: 540px) {
+  .admissions-dashboard .workspace .workspace-rail-body > .workspace-brand {
+    gap: 9px;
+  }
+
+  .admissions-dashboard .workspace .workspace-rail-body > .tabs-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-inline: 9px;
+  }
+
+  .admissions-dashboard .workspace > .masthead {
+    margin-inline: 9px;
+  }
+
+  .admissions-dashboard .workspace-heading {
+    display: none;
+  }
+
+  .admissions-dashboard .workspace > .masthead .header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .admissions-dashboard .workspace > .masthead .portal-button {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .admissions-dashboard .workspace > .masthead .header-tools-menu > summary {
+    width: 100%;
+  }
+
+  .admissions-dashboard .workspace > .tab-stack {
+    padding: 9px;
+  }
+
+  .admissions-dashboard .change-tab-label svg {
+    width: 12px;
+    height: 12px;
+    flex-basis: 12px;
+  }
+}
+
+@media print {
+  .admissions-dashboard .site-shell > .workspace[data-orientation] {
+    display: block;
+    border: 0;
+    background: #fff;
+    box-shadow: none;
+  }
+
+  .admissions-dashboard .workspace::before,
+  .admissions-dashboard .workspace-heading,
+  .admissions-dashboard .masthead .header-actions {
+    display: none;
+  }
+}

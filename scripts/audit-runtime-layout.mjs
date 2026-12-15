@@ -21,6 +21,7 @@ const output = join(root, 'audit', 'runtime-layout-summary.json');
 const temp = mkdtempSync(join(tmpdir(), 'regular-ryan-runtime-'));
 const screenshots = {
   pcChanges: join(tmpdir(), 'regular-ryan-runtime-pc-changes.png'),
+  pcSidebar: join(tmpdir(), 'regular-ryan-runtime-pc-sidebar.png'),
   mobileChanges: join(tmpdir(), 'regular-ryan-runtime-mobile-changes.png'),
   pc: join(tmpdir(), 'regular-ryan-runtime-pc.png'),
   mobile: join(tmpdir(), 'regular-ryan-runtime-mobile.png'),
@@ -29,6 +30,11 @@ const screenshots = {
   pcResults: join(tmpdir(), 'regular-ryan-runtime-pc-results.png'),
   pcResultsDark: join(tmpdir(), 'regular-ryan-runtime-pc-results-dark.png'),
   mobileResults: join(tmpdir(), 'regular-ryan-runtime-mobile-results.png'),
+  pcDisclosures: join(tmpdir(), 'regular-ryan-runtime-pc-disclosure.png'),
+  mobileDisclosures: join(
+    tmpdir(),
+    'regular-ryan-runtime-mobile-disclosure.png',
+  ),
 };
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -54,7 +60,7 @@ function wait(milliseconds) {
   return new Promise((resolveWait) => setTimeout(resolveWait, milliseconds));
 }
 
-async function waitForJson(url, attempts = 80) {
+async function waitForJson(url, attempts = 550) {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       const response = await fetch(url);
@@ -70,6 +76,12 @@ class Cdp {
     this.socket = new WebSocket(url);
     this.sequence = 0;
     this.pending = new Map();
+    this.socket.addEventListener('close', () => {
+      for (const operation of this.pending.values()) {
+        operation.reject(new Error('The headless browser exited during layout verification.'));
+      }
+      this.pending.clear();
+    });
     this.ready = new Promise((resolveReady, reject) => {
       this.socket.addEventListener('open', resolveReady, { once: true });
       this.socket.addEventListener('error', reject, { once: true });
@@ -87,6 +99,7 @@ class Cdp {
 
   async send(method, params = {}) {
     await this.ready;
+    if (this.socket.readyState !== WebSocket.OPEN) throw new Error('Browser disconnected');
     const id = (this.sequence += 1);
     const result = new Promise((resolveResult, reject) => {
       this.pending.set(id, { resolve: resolveResult, reject });
@@ -114,14 +127,112 @@ class Cdp {
 }
 
 async function waitForApp(cdp, text) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 350; attempt += 1) {
     const ready = await cdp.evaluate(
-      `document.readyState === 'complete' && document.body.innerText.includes(${JSON.stringify(text)})`,
+      `document.readyState === 'complete' && (document.querySelector('main')?.innerText.includes(${JSON.stringify(text)}) || document.querySelector('.workspace-brand h1')?.textContent.includes(${JSON.stringify(text)}))`,
     );
     if (ready) return;
     await wait(100);
   }
   throw new Error(`App text unavailable: ${text}`);
+}
+
+async function auditWorkspaceNavigation(cdp, orientation) {
+  return cdp.evaluate(`(() => {
+    const workspace = document.querySelector('.admissions-dashboard .workspace');
+    const menu = workspace.querySelector('.workspace-rail [role=tablist]');
+    const header = workspace.querySelector(':scope > .masthead');
+    const buttons = [...menu.querySelectorAll('[role=tab]')];
+    const menuBox = menu.getBoundingClientRect();
+    const headerBox = header.getBoundingClientRect();
+    const actualOrientation = menu.getAttribute('aria-orientation') || 'horizontal';
+    const placement = actualOrientation === 'vertical'
+      ? workspace.querySelector('.workspace-rail').getBoundingClientRect().right <= headerBox.left
+      : menuBox.bottom <= headerBox.top;
+    const iconCount = buttons.filter((button) => button.querySelector('svg[aria-hidden=true]')).length;
+    const selected = buttons.filter((button) => button.getAttribute('aria-selected') === 'true');
+    const buttonsFit = buttons.every((button) => {
+      const box = button.getBoundingClientRect();
+      return box.height >= 40 && box.left >= menuBox.left - 1 && box.right <= menuBox.right + 1 &&
+        box.left >= 0 && box.right <= innerWidth;
+    });
+    return {
+      orientation: actualOrientation,
+      placement,
+      iconCount,
+      passes: actualOrientation === ${JSON.stringify(orientation)} &&
+        placement && buttons.length === 4 && selected.length === 1 && iconCount === 4 && buttonsFit,
+    };
+  })()`);
+}
+
+async function auditSidebarInteraction(cdp, screenshot) {
+  const inspect = () => cdp.evaluate(`(() => {
+    const rail = document.querySelector('.workspace-rail');
+    const body = rail.querySelector('.workspace-rail-body').getBoundingClientRect();
+    const frame = rail.getBoundingClientRect();
+    const menu = rail.querySelector('[role=tablist]');
+    const menuButton = menu.querySelector('[role=tab]').getBoundingClientRect();
+    const fillsRail = [...menu.querySelectorAll('[role=tab]')].every((button) => {
+      const bounds = button.getBoundingClientRect();
+      return Math.abs(bounds.left - body.left) <= 1 && Math.abs(bounds.right - body.right) <= 1 &&
+        getComputedStyle(button, '::after').content === 'none';
+    });
+    const main = document.querySelector('.workspace > .masthead').getBoundingClientRect();
+    return {
+      width: body.width,
+      railWidth: frame.width,
+      viewportHeight: innerHeight,
+      top: body.top,
+      bottom: body.bottom,
+      contentX: main.left,
+      contentWidth: main.width,
+      menuIconY: menuButton.top,
+      fillsRail,
+      contentPoint: { x: main.left + main.width / 2, y: main.top + 24 },
+      railPoint: { x: frame.left + frame.width / 2, y: menuButton.top + 12 },
+      labelVisible: getComputedStyle(rail.querySelector('.workspace-tab-label')).opacity === '1',
+      keyboardFocus: rail.contains(document.activeElement) &&
+        document.activeElement.matches(':focus-visible'),
+    };
+  })()`);
+  const movePointer = (point) => cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    ...point,
+  });
+
+  const initial = await inspect();
+  await movePointer(initial.contentPoint);
+  const collapsed = await inspect();
+  await movePointer(collapsed.railPoint);
+  const hovered = await inspect();
+  await capture(cdp, screenshot);
+  await movePointer(collapsed.contentPoint);
+  const left = await inspect();
+  for (const type of ['keyDown', 'keyUp']) {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type, key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9,
+    });
+  }
+  const keyboard = await inspect();
+  await cdp.evaluate('document.activeElement.blur()');
+  const stable = [hovered, left, keyboard].every((state) =>
+    state.railWidth === collapsed.railWidth &&
+    state.contentX === collapsed.contentX && state.contentWidth === collapsed.contentWidth &&
+    state.menuIconY === collapsed.menuIconY,
+  );
+  return {
+    collapsed: collapsed.width,
+    hovered: hovered.width,
+    keyboard: keyboard.width,
+    stable,
+    passes: collapsed.width === collapsed.railWidth && !collapsed.labelVisible &&
+      collapsed.top <= 1 && collapsed.bottom >= collapsed.viewportHeight - 1 &&
+      hovered.width > collapsed.width && hovered.labelVisible &&
+      left.width === collapsed.width && !left.labelVisible &&
+      keyboard.width === hovered.width && keyboard.keyboardFocus && keyboard.labelVisible &&
+      [collapsed, hovered, keyboard].every((state) => state.fillsRail) && stable,
+  };
 }
 
 async function clickText(cdp, label) {
@@ -198,13 +309,16 @@ async function auditSearchClear(cdp, placeholder, rowSelector) {
   };
 }
 
-async function auditToolsMenu(cdp) {
+async function auditDisclosure(cdp, selector, label, screenshot) {
   const snapshot = () =>
     cdp.evaluate(`(() => {
-    const menu = document.querySelector('.header-tools-menu');
+    const menu = document.querySelector(${JSON.stringify(selector)});
     const button = menu?.querySelector('summary');
-    const arrow = menu?.querySelector('.header-tools-caret');
+    const arrow = button?.querySelector('.disclosure-chevron');
     const rect = button?.getBoundingClientRect();
+    const iconRect = arrow?.getBoundingClientRect();
+    const panel = menu?.classList.contains('header-tools-menu') ? menu.querySelector(':scope > div') : null;
+    const panelRect = panel?.getBoundingClientRect();
     return {
       open: menu?.open ?? null,
       label: button?.textContent?.trim() ?? '',
@@ -212,16 +326,25 @@ async function auditToolsMenu(cdp) {
       width: rect?.width ?? 0,
       height: rect?.height ?? 0,
       inViewport: Boolean(rect && rect.left >= 0 && rect.right <= innerWidth),
+      arrowDrawn: Boolean(arrow?.tagName.toLowerCase() === 'svg' && arrow.getAttribute('aria-hidden') === 'true'
+        && iconRect.width >= 13 && Math.abs((iconRect.top + iconRect.bottom - rect.top - rect.bottom) / 2) <= 2),
+      menuFits: !menu?.open || !panelRect || (panelRect.left >= 0 && panelRect.right <= innerWidth + 1),
+      menuIcons: !panel || !menu.open || [...panel.querySelectorAll('button')].every(button => button.querySelector('svg[aria-hidden="true"]')),
+      noDuplicateGlyph: !button || ['none','normal','""'].includes(getComputedStyle(button, '::after').content),
     };
   })()`);
   const closed = await snapshot();
   const toggle = () =>
     cdp.evaluate(
-      "document.querySelector('.header-tools-menu summary')?.click()",
+      `document.querySelector(${JSON.stringify(selector)})?.querySelector('summary')?.click()`,
     );
   await toggle();
   await wait(220);
   const open = await snapshot();
+  const selectCarets = selector.endsWith('.filter-more')
+    ? await auditSelectCarets(cdp)
+    : null;
+  if (screenshot) await capture(cdp, screenshot);
   await toggle();
   await wait(220);
   const restored = await snapshot();
@@ -229,8 +352,9 @@ async function auditToolsMenu(cdp) {
     closed,
     open,
     restored,
+    selectCarets,
     passes:
-      closed.label === '도구' &&
+      closed.label === label &&
       closed.open === false &&
       open.open === true &&
       restored.open === false &&
@@ -238,10 +362,40 @@ async function auditToolsMenu(cdp) {
       closed.height >= 38 &&
       closed.inViewport &&
       open.inViewport &&
+      closed.arrowDrawn &&
+      open.arrowDrawn &&
+      open.menuFits &&
+      open.menuIcons &&
+      closed.noDuplicateGlyph &&
+      open.noDuplicateGlyph &&
+      (selectCarets?.passes ?? true) &&
       closed.transform !== null &&
       open.transform !== closed.transform &&
       restored.transform === closed.transform,
   };
+}
+
+async function auditSelectCarets(cdp) {
+  return cdp.evaluate(`(() => {
+    const controls = [...document.querySelectorAll('[data-slot="native-select-wrapper"]')]
+      .filter(wrapper => wrapper.getBoundingClientRect().height > 0);
+    return {
+      count: controls.length,
+      passes: controls.length > 0 && controls.every(wrapper => {
+        const select = wrapper.querySelector('select');
+        const icons = wrapper.querySelectorAll('[data-slot="native-select-icon"]');
+        const arrow = icons[0];
+        if (!select || icons.length !== 1 || arrow?.tagName.toLowerCase() !== 'svg'
+          || arrow.getAttribute('aria-hidden') !== 'true') return false;
+        const a = arrow.getBoundingClientRect();
+        const s = select.getBoundingClientRect();
+        return a.width >= 13 && a.right <= s.right - 6 && s.right - a.right <= 16
+          && Math.abs((a.top + a.bottom - s.top - s.bottom) / 2) <= 2
+          && getComputedStyle(arrow).pointerEvents === 'none'
+          && getComputedStyle(select).appearance === 'none';
+      }),
+    };
+  })()`);
 }
 
 async function auditResultGeometry(cdp, width, mobile, screenshot) {
@@ -312,6 +466,129 @@ async function auditResultGeometry(cdp, width, mobile, screenshot) {
       layout.scrollWidth <= layout.width + 1 &&
       layout.values.includes('57.00%') &&
       layout.values.includes('653.00점'),
+  };
+}
+
+async function auditHistoricalOptions(cdp) {
+  const placeholder = '대학, 모집단위, 전형명 검색';
+  await setSearch(cdp, placeholder, '가톨릭관동대 의료경영학전공');
+  const row = await cdp.evaluate(
+    "document.querySelector('.result-primary')?.innerText ?? ''",
+  );
+  await cdp.evaluate(
+    "document.querySelector('.result-primary .table-link')?.click()",
+  );
+  await waitForApp(cdp, '2026학년도 영역별 반영비율');
+  const result = await cdp.evaluate(`(() => {
+    const dialog = document.querySelector('dialog[open]');
+    const guide = [...(dialog?.querySelectorAll('a') ?? [])].find(link => link.textContent.includes('2026학년도 전형기준'));
+    return { text: dialog?.innerText ?? '', guide: guide?.href ?? '' };
+  })()`);
+  await clickText(cdp, '닫기');
+  await setSearch(cdp, placeholder, '');
+  return {
+    ...result,
+    passes:
+      row.includes('2026') &&
+      row.includes('의료경영학전공') &&
+      result.text.includes('두 영역') &&
+      result.text.includes('40%') &&
+      result.text.includes('20%') &&
+      result.text.includes('2과목') &&
+      result.guide.includes('cku.ac.kr'),
+  };
+}
+
+async function auditHistoricalStudentRecord(cdp) {
+  const placeholder = '대학, 모집단위, 전형명 검색';
+  await setSearch(cdp, placeholder, '동신대 보건행정학과');
+  const selection = await cdp.evaluate(`(() => {
+    const rows = [...document.querySelectorAll('.result-primary')];
+    const row = rows.find(row =>
+      row.querySelector('.year-cell')?.textContent.trim() === '2026' &&
+      row.querySelector('.department-cell strong')?.textContent.trim() === '보건행정학과',
+    );
+    const control = row?.querySelector('.expand-method-button');
+    control?.click();
+    return {
+      expanded: Boolean(control),
+      rows: rows.map(row => row.innerText.trim()),
+    };
+  })()`);
+  await wait(120);
+  const text = await cdp.evaluate(
+    "document.querySelector('.result-detail-row')?.innerText ?? ''",
+  );
+  await setSearch(cdp, placeholder, '');
+  return {
+    ...selection,
+    text,
+    passes:
+      selection.expanded &&
+      text.includes('정량 20%') &&
+      text.includes('학생부 교과 정량 20%') &&
+      text.includes('기본점수 400'),
+  };
+}
+
+async function auditEuljiNursingTracks(cdp) {
+  return cdp.evaluate(`(() => {
+    const rows = window.__ADMISSIONS_DATA__?.scores ?? [];
+    const first = rows.find((row) => row.id === 14734);
+    const second = rows.find((row) => row.id === 14735);
+    const isSeongnamNursing = (row) =>
+      row?.y === 2026 && row.u === '을지대' && row.g === '가' && row.d === '간호학과';
+    return {
+      firstExam: first?.exam,
+      secondExam: second?.exam,
+      passes:
+        isSeongnamNursing(first) &&
+        first.exam === '일반전형Ⅰ' &&
+        first.cv70 === 822.38 &&
+        first.yearMethod?.studentRecord?.mode === '정량' &&
+        first.yearMethod?.studentRecord?.rate === 10 &&
+        isSeongnamNursing(second) &&
+        second.exam === '일반전형Ⅱ' &&
+        second.cv70 === 960 &&
+        second.yearMethod?.studentRecord === null &&
+        Object.values(second.yearMethod?.labels ?? {}).join(',') === '(50%),(50%),(50%),(50%)',
+    };
+  })()`);
+}
+
+async function auditChungnamCutConflict(cdp) {
+  const placeholder = '대학, 모집단위, 전형명 검색';
+  await setSearch(cdp, placeholder, '충남대 간호학과');
+  const opened = await cdp.evaluate(`(() => {
+    const row = [...document.querySelectorAll('.result-primary')].find(row =>
+      row.querySelector('.year-cell')?.textContent.trim() === '2025' &&
+      row.querySelector('.department-cell strong')?.textContent.trim() === '간호학과',
+    );
+    const button = row?.querySelector('.table-link');
+    button?.click();
+    return Boolean(button);
+  })()`);
+  if (!opened) return { passes: false };
+  await waitForApp(cdp, '최종등록자 환산 평균');
+  const result = await cdp.evaluate(`(() => {
+    const dialog = document.querySelector('dialog[open]');
+    const value = (label) => [...(dialog?.querySelectorAll('span') ?? [])]
+      .find(span => span.textContent === label)?.nextElementSibling?.textContent;
+    return {
+      cut50: value('환산점수 50%'),
+      cut70: value('환산점수 70%'),
+      reason: [...(dialog?.querySelectorAll('.detail-block p') ?? [])]
+        .find(note => note.textContent.includes('해당 컷을 보류'))?.textContent ?? '',
+    };
+  })()`);
+  await clickText(cdp, '닫기');
+  await setSearch(cdp, placeholder, '');
+  return {
+    ...result,
+    passes:
+      result.cut50 === '—' &&
+      result.cut70 === '180.92점' &&
+      result.reason.includes('최종등록자 환산 평균'),
   };
 }
 
@@ -389,6 +666,8 @@ async function auditChangeCategories(cdp, initial, screenshot) {
     })()`);
   const start = await snapshot();
   const all = [];
+  const selectCarets = await auditSelectCarets(cdp);
+  const disclosures = [];
   const toggle = async (label) => {
     const clicked = await cdp.evaluate(`(() => {
       const panel = document.querySelector('.change-section-panel:not([hidden])');
@@ -402,6 +681,23 @@ async function auditChangeCategories(cdp, initial, screenshot) {
   };
   for (const [i, label] of categories.entries()) {
     await choose(label);
+    if (sections[i] === 'quota') {
+      disclosures.push(
+        await auditDisclosure(
+          cdp,
+          '.change-summary-disclosure',
+          '전국 모집 요약',
+        ),
+      );
+    } else if (sections[i] === 'other') {
+      disclosures.push(
+        await auditDisclosure(
+          cdp,
+          '.change-record-disclosure',
+          '학생부 반영 사례',
+        ),
+      );
+    }
     const first = await snapshot();
     const expanded = await toggle('펼치기');
     const second = expanded ? await snapshot() : first;
@@ -462,12 +758,32 @@ async function auditChangeCategories(cdp, initial, screenshot) {
       await setSearch(cdp, placeholder, '');
     }
   }
-  await capture(cdp, screenshot);
+  let highlightsPass = true;
+  if (nationalChanges) {
+    await choose(categories[2]);
+    await setSearch(cdp, placeholder, '강남대 체육학과');
+    highlightsPass = await cdp.evaluate(`(() => {
+      const card = [...document.querySelectorAll('[data-change-id]')]
+        .find((item) => item.querySelector('.change-card-unit')?.textContent.includes('체육학과'));
+      if (!card) return false;
+      const marks = [...card.querySelectorAll('.change-period-current mark')].map(item => item.textContent.trim());
+      return marks.join('/') === '20%/80%' &&
+        !card.querySelector('.change-period:not(.change-period-current) mark') &&
+        card.querySelector('.change-period-current p')?.textContent === '수능 20% + 실기 80%';
+    })()`);
+    await capture(cdp, screenshot);
+    await setSearch(cdp, placeholder, '');
+  } else {
+    await capture(cdp, screenshot);
+  }
   await choose(categories[0]);
   return {
     initial: start.ids.length,
     totals: start.totals,
     filterCentered: start.filterCentered,
+    highlightsPass,
+    selectCarets,
+    disclosures,
     groups: all.map(({ first, second }) => ({
       active: first.active,
       initial: first.ids.length,
@@ -476,6 +792,9 @@ async function auditChangeCategories(cdp, initial, screenshot) {
     passes:
       start.active === categories[0] &&
       start.totals.join() === expectedCounts.join() &&
+      highlightsPass &&
+      selectCarets.passes &&
+      disclosures.every(({ passes }) => passes) &&
       (!nationalChanges ||
         (await cdp.evaluate(
           "document.querySelector('.change-workspace')?.textContent.includes('공식 모집요강과 대조해 확인한 항목') ?? false",
@@ -545,7 +864,7 @@ async function auditBrandHomeNavigation(cdp, clickValue, enterValue) {
   })()`);
   await wait(250);
   const clickHome = await cdp.evaluate(`(() => ({
-    tab: document.querySelector('.workspace > .tabs-list [role=tab][aria-selected=true]')?.textContent?.trim() ?? '',
+    tab: document.querySelector('.workspace-rail .tabs-list [role=tab][aria-selected=true]')?.textContent?.trim() ?? '',
     url: location.href,
     marker: window.__brandHomeAuditMarker ?? '',
   }))()`);
@@ -584,7 +903,7 @@ async function auditBrandHomeNavigation(cdp, clickValue, enterValue) {
   });
   await wait(250);
   const enterHome = await cdp.evaluate(`(() => ({
-    tab: document.querySelector('.workspace > .tabs-list [role=tab][aria-selected=true]')?.textContent?.trim() ?? '',
+    tab: document.querySelector('.workspace-rail .tabs-list [role=tab][aria-selected=true]')?.textContent?.trim() ?? '',
     url: location.href,
     marker: window.__brandHomeAuditMarker ?? '',
   }))()`);
@@ -682,6 +1001,10 @@ try {
     [
       '--headless=new',
       '--disable-gpu',
+      '--disable-background-networking',
+      '--disable-component-update',
+      '--disable-extensions',
+      '--disk-cache-size=10485760',
       '--no-first-run',
       '--no-default-browser-check',
       `--remote-debugging-port=${debugPort}`,
@@ -698,19 +1021,39 @@ try {
   cdp = new Cdp(page.webSocketDebuggerUrl);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  });
+  if ((await cdp.evaluate('location.href')) !== pcUrl) {
+    await cdp.send('Page.navigate', { url: pcUrl });
+  }
   await waitForApp(cdp, '라이언의 2027 정시모집');
 
   const pc = await cdp.evaluate(`(() => ({
     title: document.title,
     width: innerWidth,
     scrollWidth: Math.max(document.body.scrollWidth, document.documentElement.scrollWidth),
-    nav: [...document.querySelectorAll('.workspace > .tabs-list [role=tab]')].map((node) => node.textContent.trim()),
+    nav: [...document.querySelectorAll('.workspace-rail .tabs-list [role=tab]')].map((node) => node.textContent.trim()),
     mobileLink: [...document.querySelectorAll('a')].find((node) => node.textContent.includes('모바일 버전'))?.href ?? '',
     portalLink: [...document.querySelectorAll('a')].find((node) => node.textContent.includes('라이언의 대입포털로 돌아가기'))?.href ?? '',
     headerAligns: [...document.querySelectorAll('thead th')].map((node) => getComputedStyle(node).textAlign),
     changeSummaryClosed: !document.querySelector('.change-summary-disclosure')?.open,
   }))()`);
-  const pcTools = await auditToolsMenu(cdp);
+  const pcNavigation = await auditWorkspaceNavigation(cdp, 'vertical');
+  const navigationBreakpoint = [];
+  for (const width of [1199, 1200]) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width, height: 1000, deviceScaleFactor: 1, mobile: false,
+    });
+    await wait(200);
+    navigationBreakpoint.push(await auditWorkspaceNavigation(
+      cdp, width === 1200 ? 'vertical' : 'horizontal',
+    ));
+  }
+  await cdp.send('Emulation.clearDeviceMetricsOverride');
+  await wait(200);
+  const pcSidebar = await auditSidebarInteraction(cdp, screenshots.pcSidebar);
+  const pcTools = await auditDisclosure(cdp, '.header-tools-menu', '도구');
   const pcSearchClear = {
     changes: await auditSearchClear(
       cdp,
@@ -720,6 +1063,10 @@ try {
   };
   const pcChanges = await auditChangeCategories(cdp, 10, screenshots.pcChanges);
   await clickText(cdp, '2027 반영방법');
+  const pcDisclosures = [
+    await auditDisclosure(cdp, '.filter-more', '상세 필터'),
+    await auditDisclosure(cdp, '.analysis-disclosure', '조건 분석'),
+  ];
   pcSearchClear.methods = await auditSearchClear(
     cdp,
     '대학, 전형, 계열, 모집단위 검색',
@@ -761,6 +1108,10 @@ try {
   const pcUpdatedReferences = {
     silla: await methodSearchSnapshot(cdp, '신라대'),
     dankookMedical: await expandedMethodSnapshot(cdp, '단국대(천안) 의예과'),
+    hknuAI: await expandedMethodSnapshot(cdp, '한경국립대 AI반도체융합학과'),
+    hknuSocial: await expandedMethodSnapshot(cdp, '한경국립대 사회복지학과'),
+    dkLandscape: await expandedMethodSnapshot(cdp, '단국대(천안) 녹지조경학전공'),
+    smGame: await expandedMethodSnapshot(cdp, '상명대 게임전공'),
     gradeOnly: await limitedMetricSnapshot(cdp, '대전신학대'),
     blankIndicator: await limitedMetricSnapshot(cdp, 'POSTECH'),
   };
@@ -785,11 +1136,23 @@ try {
     `document.body.innerText.includes('2027 예상 백분위컷') || document.body.innerText.includes('2027 예상컷')`,
   );
   await clickText(cdp, '3개년 입시결과');
+  pcDisclosures.push(
+    await auditDisclosure(
+      cdp,
+      '.results-filter-panel .filter-more',
+      '상세 필터',
+      screenshots.pcDisclosures,
+    ),
+  );
   pcSearchClear.results = await auditSearchClear(
     cdp,
     '대학, 모집단위, 전형명 검색',
     '.result-primary',
   );
+  const pcHistoricalOptions = await auditHistoricalOptions(cdp);
+  const pcHistoricalStudentRecord = await auditHistoricalStudentRecord(cdp);
+  const pcEuljiNursingTracks = await auditEuljiNursingTracks(cdp);
+  const pcChungnamCutConflict = await auditChungnamCutConflict(cdp);
   const pcResultGeometry = await auditResultGeometry(
     cdp,
     985,
@@ -871,7 +1234,8 @@ try {
       .map((node) => Number.parseFloat(getComputedStyle(node).fontSize)),
     changeSummaryClosed: !document.querySelector('.change-summary-disclosure')?.open,
   }))()`);
-  const mobileTools = await auditToolsMenu(cdp);
+  const mobileNavigation = await auditWorkspaceNavigation(cdp, 'horizontal');
+  const mobileTools = await auditDisclosure(cdp, '.header-tools-menu', '도구');
   const mobileSearchClear = {
     changes: await auditSearchClear(
       cdp,
@@ -907,6 +1271,10 @@ try {
   mobileChanges.narrowFiltersPass = narrowChangeFilters;
   mobileChanges.passes &&= narrowChangeFilters;
   await clickText(cdp, '2027 반영방법');
+  const mobileDisclosures = [
+    await auditDisclosure(cdp, '.filter-more', '상세 필터'),
+    await auditDisclosure(cdp, '.analysis-disclosure', '조건 분석'),
+  ];
   mobileSearchClear.methods = await auditSearchClear(
     cdp,
     '대학, 전형, 계열, 모집단위 검색',
@@ -939,17 +1307,33 @@ try {
   const mobileUpdatedReferences = {
     silla: await methodSearchSnapshot(cdp, '신라대'),
     dankookMedical: await expandedMethodSnapshot(cdp, '단국대(천안) 의예과'),
+    hknuAI: await expandedMethodSnapshot(cdp, '한경국립대 AI반도체융합학과'),
+    hknuSocial: await expandedMethodSnapshot(cdp, '한경국립대 사회복지학과'),
+    dkLandscape: await expandedMethodSnapshot(cdp, '단국대(천안) 녹지조경학전공'),
+    smGame: await expandedMethodSnapshot(cdp, '상명대 게임전공'),
   };
   await setSearch(cdp, '대학, 전형, 계열, 모집단위 검색', '간호학');
   const mobileForecastTermsInMethods = await cdp.evaluate(
     `document.body.innerText.includes('2027 예상 백분위컷') || document.body.innerText.includes('2027 예상컷')`,
   );
   await clickText(cdp, '3개년 입시결과');
+  mobileDisclosures.push(
+    await auditDisclosure(
+      cdp,
+      '.results-filter-panel .filter-more',
+      '상세 필터',
+      screenshots.mobileDisclosures,
+    ),
+  );
   mobileSearchClear.results = await auditSearchClear(
     cdp,
     '대학, 모집단위, 전형명 검색',
     '.result-primary',
   );
+  const mobileHistoricalOptions = await auditHistoricalOptions(cdp);
+  const mobileHistoricalStudentRecord = await auditHistoricalStudentRecord(cdp);
+  const mobileEuljiNursingTracks = await auditEuljiNursingTracks(cdp);
+  const mobileChungnamCutConflict = await auditChungnamCutConflict(cdp);
   const mobileResultGeometry = await auditResultGeometry(
     cdp,
     390,
@@ -1050,6 +1434,20 @@ try {
     issues.push(`2027 reference row count mismatch: ${pcAnalysisText}`);
   if (pcUpdatedReferences.blankIndicator.rows !== 1)
     issues.push('POSTECH reference should appear once');
+  for (const [device, { hknuAI, hknuSocial, dkLandscape, smGame }] of Object.entries({
+    PC: pcUpdatedReferences,
+    Mobile: mobileUpdatedReferences,
+  })) {
+    if (dkLandscape.rows !== 1 || !dkLandscape.detail.includes('12명'))
+      issues.push(device + ' Dankook landscape unit mismatch');
+    if (smGame.rows !== 1 || !smGame.detail.includes('8명') || !smGame.primary.join('').includes('자연'))
+      issues.push(device + ' SMU game unit mismatch');
+    const plain = row => row.detail.replace(/\s+/g, '');
+    if (hknuAI.rows !== 1 || !['6명', '평택', '20%', 'Ⅱ15%'].every(t => plain(hknuAI).includes(t)))
+      issues.push(device + ' HKNU AI source mismatch');
+    if (hknuSocial.rows !== 1 || !['2명', '평택', '영역가산점없음'].every(t => plain(hknuSocial).includes(t)) || plain(hknuSocial).includes('미기가산'))
+      issues.push(device + ' HKNU welfare source mismatch');
+  }
   for (const [device, { silla, dankookMedical }] of Object.entries({
     PC: pcUpdatedReferences,
     Mobile: mobileUpdatedReferences,
@@ -1163,13 +1561,19 @@ try {
     issues.push('Central medicine track mismatch');
   if (mobile.searchFontSizes.some((size) => size < 16))
     issues.push('Mobile search font below 16px');
+  if (!pcSidebar.passes) issues.push('PC sidebar overlay or keyboard behavior mismatch');
+  if (![pcNavigation, mobileNavigation, ...navigationBreakpoint].every((result) => result.passes))
+    issues.push('Workspace navigation orientation, placement or icons mismatch');
   if (!pc.nav.includes('일정') || !pc.nav.includes('2027 변동사항'))
     issues.push('Navigation labels missing');
   if (!pc.mobileLink.includes('Regular_A_RyanM'))
     issues.push('PC mobile link mismatch');
   if (!mobile.pcLink.includes('Regular_A_Ryan'))
     issues.push('Mobile PC link mismatch');
-  if (!pc.portalLink || !mobile.portalLink) issues.push('Portal link missing');
+  const portalHome = 'https://seiryu1318.github.io/Ergosphere_Ryan/';
+  if (pc.portalLink !== portalHome) issues.push('PC portal link mismatch');
+  if (mobile.portalLink !== portalHome)
+    issues.push('Mobile portal link mismatch');
   if (!brandHomePassed(pcBrandHome, 'Regular_A_Ryan/'))
     issues.push('PC brand home navigation mismatch');
   if (!brandHomePassed(mobileBrandHome, 'Regular_A_RyanM/'))
@@ -1180,6 +1584,8 @@ try {
     issues.push('Change tabs category, layout or search mismatch');
   if (![pcTools, mobileTools].every((result) => result.passes))
     issues.push('Tools menu layout or open/close state mismatch');
+  if ([...pcDisclosures, ...mobileDisclosures].some((result) => !result.passes))
+    issues.push('Disclosure button or select chevron mismatch');
   if (Object.values(pcSearchClear).some((result) => !result.passes))
     issues.push('PC search clear mismatch');
   if (
@@ -1195,6 +1601,14 @@ try {
   )
     issues.push('Result stats alignment, visibility or viewport mismatch');
   if (!darkResultTheme) issues.push('Results dark theme failed to activate');
+  if (!pcHistoricalOptions.passes || !mobileHistoricalOptions.passes)
+    issues.push('Historical selectable domain ratios for CKU are missing');
+  if (!pcHistoricalStudentRecord.passes || !mobileHistoricalStudentRecord.passes)
+    issues.push('Verified Dongshin 2026 student record weight is missing');
+  if (!pcEuljiNursingTracks.passes || !mobileEuljiNursingTracks.passes)
+    issues.push('Eulji Nursing 2026 embedded ordinary tracks are mixed or missing');
+  if (!pcChungnamCutConflict.passes || !mobileChungnamCutConflict.passes)
+    issues.push('Chungnam 2025 disputed 50% cut presentation mismatch');
 
   report = {
     pc,
@@ -1205,6 +1619,20 @@ try {
     mobileSearchClear,
     pcTools,
     mobileTools,
+    pcNavigation,
+    pcSidebar,
+    mobileNavigation,
+    navigationBreakpoint,
+    pcDisclosures,
+    mobileDisclosures,
+    pcHistoricalOptions,
+    mobileHistoricalOptions,
+    pcHistoricalStudentRecord,
+    pcEuljiNursingTracks,
+    mobileHistoricalStudentRecord,
+    mobileEuljiNursingTracks,
+    pcChungnamCutConflict,
+    mobileChungnamCutConflict,
     pcResultGeometry,
     mobileResultGeometry,
     narrowMobileResultGeometry,

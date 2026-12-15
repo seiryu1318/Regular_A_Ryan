@@ -49,7 +49,13 @@ function SelectTrigger({
       {children}
       <SelectPrimitive.Icon
         render={
-          <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
+          <ChevronDownIcon
+            data-slot="select-trigger-icon"
+            className="pointer-events-none size-3.5 shrink-0 text-muted-foreground data-popup-open:rotate-180 motion-safe:transition-transform motion-safe:duration-150"
+            strokeWidth={2.5}
+            aria-hidden="true"
+            focusable="false"
+          />
         }
       />
     </SelectPrimitive.Trigger>
@@ -160,12 +166,17 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpArrow
       data-slot="select-scroll-up-button"
       className={cn(
-        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        'top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 text-muted-foreground',
         className,
       )}
       {...props}
     >
-      <ChevronUpIcon />
+      <ChevronUpIcon
+        className="pointer-events-none size-3.5"
+        strokeWidth={2.5}
+        aria-hidden="true"
+        focusable="false"
+      />
     </SelectPrimitive.ScrollUpArrow>
   );
 }
@@ -178,12 +189,17 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownArrow
       data-slot="select-scroll-down-button"
       className={cn(
-        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        'bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 text-muted-foreground',
         className,
       )}
       {...props}
     >
-      <ChevronDownIcon />
+      <ChevronDownIcon
+        className="pointer-events-none size-3.5"
+        strokeWidth={2.5}
+        aria-hidden="true"
+        focusable="false"
+      />
     </SelectPrimitive.ScrollDownArrow>
   );
 }

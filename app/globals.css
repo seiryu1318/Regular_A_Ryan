@@ -504,13 +504,13 @@ select {
 }
 .range-filter legend {
   margin-bottom: 6px;
-  color: #d4e1e6;
+  color: var(--foreground);
   font-size: 12px;
   font-weight: 900;
 }
 .range-filter legend small {
   margin-left: 6px;
-  color: #72cce9;
+  color: var(--primary);
   font-size: 10px;
   font-weight: 900;
 }
@@ -532,7 +532,7 @@ select {
 }
 .range-filter > div span,
 .range-filter > div b {
-  color: #8eb0bd;
+  color: var(--muted-foreground);
   font-size: 11px;
   font-weight: 900;
 }
@@ -4397,50 +4397,51 @@ body {
   position: relative;
   z-index: 30;
 }
-.header-tools-menu > summary,
-.filter-more > summary,
-.analysis-disclosure > summary,
-.change-summary-disclosure > summary {
+.disclosure-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
-  padding: 0 13px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: 7px;
   color: var(--foreground);
   background: var(--card);
   font-size: 13px;
   font-weight: 900;
-  line-height: 1;
+  line-height: 1.2;
   list-style: none;
   cursor: pointer;
   user-select: none;
 }
-.header-tools-menu > summary::-webkit-details-marker,
-.filter-more > summary::-webkit-details-marker,
-.analysis-disclosure > summary::-webkit-details-marker,
-.change-summary-disclosure > summary::-webkit-details-marker {
+.disclosure-trigger::-webkit-details-marker {
   display: none;
 }
-.header-tools-menu > summary::after,
-.filter-more > summary::after,
-.analysis-disclosure > summary::after,
-.change-summary-disclosure > summary::after {
-  margin-left: 7px;
-  content: '⌄';
-  font-size: 12px;
+.disclosure-trigger:hover,
+details[open] > .disclosure-trigger {
+  border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
 }
-.header-tools-menu[open] > summary::after,
-.filter-more[open] > summary::after,
-.analysis-disclosure[open] > summary::after,
-.change-summary-disclosure[open] > summary::after {
-  content: '⌃';
+.disclosure-leading-icon,
+.disclosure-chevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted-foreground);
 }
-.header-tools-menu > summary:focus-visible,
-.filter-more > summary:focus-visible,
-.analysis-disclosure > summary:focus-visible,
-.change-summary-disclosure > summary:focus-visible {
+.disclosure-chevron {
+  transition: transform 160ms ease;
+}
+details[open] > .disclosure-trigger > .disclosure-chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .disclosure-chevron {
+    transition: none;
+  }
+}
+.disclosure-trigger:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--ring) 35%, transparent);
   outline-offset: 2px;
 }
@@ -4468,9 +4469,6 @@ body {
   grid-column: 1 / -1;
   border-top: 1px solid var(--border);
   padding-top: 10px;
-}
-.filter-more > summary {
-  min-height: 34px;
 }
 .filter-more-grid {
   display: grid;
@@ -4840,11 +4838,6 @@ html:not(.mobile-build) .changes-filter-panel {
   padding-inline: 24px;
   text-align-last: center;
 }
-.changes-filter-panel [data-slot='native-select-icon'] {
-  inset-inline-end: 7px;
-  width: 14px;
-  height: 14px;
-}
 .change-overview-source {
   margin: 0;
   padding: 0 8px 5px;
@@ -4929,6 +4922,16 @@ html:not(.mobile-build) .changes-filter-panel {
 .change-period-current {
   border-inline-start: 1px solid var(--border);
   background: color-mix(in srgb, var(--accent) 26%, var(--card));
+}
+.change-period-current .change-content mark {
+  border-radius: 3px;
+  background: #ffedbf;
+  color: #533300;
+  font-weight: 850;
+}
+.dark .change-period-current .change-content mark {
+  background: #684d1d;
+  color: #fff2cc;
 }
 .change-period h4 {
   margin: 0;

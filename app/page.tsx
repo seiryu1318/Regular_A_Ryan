@@ -13,11 +13,15 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  CalendarClock,
   CalendarDays,
+  ChartNoAxesColumnIncreasing,
+  ChevronDown,
   Download,
   ExternalLink,
   Landmark,
   Languages,
+  ListFilter,
   House,
   Monitor,
   Moon,
@@ -25,10 +29,14 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Sun,
+  Users,
+  Wrench,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -50,6 +58,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import ryanLogo from '@/public/ryan.jpg';
 
 import './header-controls.css';
+import './admissions-workspace.css';
 import { RELEASE_VERSION } from './release';
 import {
   FULL_ROW_QUARANTINE_IDS,
@@ -59,7 +68,20 @@ import {
 
 const PC_SITE_URL = 'https://seiryu1318.github.io/Regular_A_Ryan/';
 const MOBILE_SITE_URL = 'https://seiryu1318.github.io/Regular_A_RyanM/';
-const ADMISSION_PORTAL_URL = 'https://seiryu1318.github.io/admission_Ryan/';
+const ADMISSION_PORTAL_URL = 'https://seiryu1318.github.io/Ergosphere_Ryan/';
+
+const WORKSPACE_TABS = [
+  { value: 'sources', label: '일정', icon: CalendarDays },
+  { value: 'changes', label: '2027 변동사항', icon: CalendarClock },
+  { value: 'rules', label: '2027 반영방법', icon: SlidersHorizontal },
+  {
+    value: 'results',
+    label: '3개년 입시결과',
+    icon: ChartNoAxesColumnIncreasing,
+  },
+] as const;
+
+type WorkspaceTab = (typeof WORKSPACE_TABS)[number]['value'];
 
 type SortDirection = 'asc' | 'desc';
 type SortState = { key: string; direction: SortDirection };
@@ -96,9 +118,9 @@ type ChangeRow = {
 };
 
 const CHANGE_SECTIONS = [
-  { value: 'quota', label: '모집인원 변동' },
-  { value: 'timing', label: '모집군(모집시기) 변동' },
-  { value: 'other', label: '기타 변동' },
+  { value: 'quota', label: '모집인원 변동', icon: Users },
+  { value: 'timing', label: '모집군(모집시기) 변동', icon: CalendarClock },
+  { value: 'other', label: '기타 변동', icon: SlidersHorizontal },
 ] as const;
 type ChangeSection = (typeof CHANGE_SECTIONS)[number]['value'];
 const QUOTA_CHANGE_IDS = new Set([2, 20, 42, 68]);
@@ -161,6 +183,7 @@ type Unit2027 = {
   inquiryTypes: string;
   minimum: string;
   specialNote: string;
+  unitReference?: Pick<Reference2027Row, 'calculusGeometryBonus' | 'scienceBonus' | 'note' | 'trackLabel'>;
   sourceRows: number[];
   historicalNameConfirmed: boolean;
   officialNameConfirmed: boolean;
@@ -205,10 +228,13 @@ type ScoreRow = {
   g: string;
   d: string;
   t: string;
+  officialTrack?: TrackCategory;
+  officialTrackCategories?: TrackCategory[];
   n: number | null;
   c: number | null;
   x: number | null;
   add: number | null;
+  waitlistIsRank?: boolean;
   cv50: number | null;
   cv70: number | null;
   max: number | null;
@@ -229,6 +255,8 @@ type ScoreRow = {
   yearMethod?: {
     year: number;
     target: string;
+    note?: string;
+    studentRecord?: { mode: '정량' | '정성'; rate: number } | null;
     labels: {
       korean: string;
       math: string;
@@ -236,10 +264,12 @@ type ScoreRow = {
       inquiry: string;
     };
     source: string;
+    officialSource?: string;
   };
 };
 type CutMetric = '백분위' | '표준점수' | '등급' | '성적';
 type ScoreView = ScoreRow & {
+  trackCategories: TrackCategory[];
   displayGroup: string;
   cutMetric: CutMetric;
 };
@@ -438,6 +468,7 @@ const SCORE_PROFILE_ALIASES: Record<string, string> = {
   국립강릉원주대: '강원대(강릉원주대)',
   '강원대(강릉)': '강원대(강릉원주대)',
   '강원대(원주)': '강원대(강릉원주대)',
+  '강원대(삼척)': '강원대',
   국립공주대: '공주대',
   국립한국교통대: '한국교통대',
   '단국대(죽전)': '단국대',
@@ -496,7 +527,8 @@ export default function Home() {
     typeof window === 'undefined' ? null : (window.__ADMISSIONS_DATA__ ?? null),
   );
   const [error, setError] = useState('');
-  const [tab, setTab] = useState('changes');
+  const [tab, setTab] = useState<WorkspaceTab>('changes');
+  const [sidebar, setSidebar] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -585,6 +617,15 @@ export default function Home() {
       return next;
     });
   };
+
+  useEffect(() => {
+    if (mobileBuild) return;
+    const query = window.matchMedia('(min-width: 1200px)');
+    const updateSidebar = () => setSidebar(query.matches);
+    updateSidebar();
+    query.addEventListener('change', updateSidebar);
+    return () => query.removeEventListener('change', updateSidebar);
+  }, [mobileBuild]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', themeMode === 'dark');
@@ -691,10 +732,12 @@ export default function Home() {
         (score.g ? `${score.g.replace(/군$/, '')}군` : '군외');
       const yearMethod =
         score.yearMethod?.year === score.y ? score.yearMethod : undefined;
+      const trackCategories = score.officialTrackCategories ?? [scoreTrackCategory(score)];
       return {
         ...score,
         yearMethod,
-        t: scoreTrackCategory(score),
+        trackCategories,
+        t: trackCategories.join('·'),
         displayGroup: fallbackGroup,
         cutMetric: scoreCutMetric(score),
       };
@@ -783,16 +826,12 @@ export default function Home() {
     [regularScores],
   );
   const scoreTracks = useMemo(() => {
-    const available = new Set(scoreViews.map((row) => row.t).filter(Boolean));
+    const available = new Set(scoreViews.flatMap((row) => row.trackCategories));
     return TRACK_CATEGORIES.filter((track) => available.has(track));
   }, [scoreViews]);
 
   const changeRowsBySection = useMemo(() => {
-    const terms = changeQuery
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .map(normalize);
+    const terms = searchTerms(changeQuery);
     const filtered = changeSearchIndex
       .filter(
         ({ row, searchable }) =>
@@ -817,14 +856,9 @@ export default function Home() {
   const changeRows = changeRowsBySection[changeSection];
 
   const matchingProfiles = useMemo(() => {
-    const query = normalize(profileQuery);
-    const hasDepartmentMatch = Boolean(
-      query &&
-      methodDisplayViews.some((row) =>
-        normalize(
-          `${displayRegion(row.r, row.u)} ${row.u} ${row.departmentName ?? ''}`,
-        ).includes(query),
-      ),
+    const terms = searchTerms(profileQuery);
+    const matchesQueryText = departmentMatcher(terms, methodDisplayViews, (row) =>
+      normalize(`${displayRegion(row.r, row.u)} ${row.u} ${row.departmentName ?? ''}`),
     );
     return methodDisplayViews.filter((row) => {
       const departmentIdentity = normalize(
@@ -835,11 +869,7 @@ export default function Home() {
       const fullSearchText = normalize(
         `${departmentIdentity} ${reference?.label ?? ''} ${row.formal} ${row.admissionGroup} ${row.examName} ${row.trackName} ${methodTrackCategories(row).join(' ')} ${row.selectionDetail} ${row.bonusDetail} ${reference?.calculusGeometryBonus ?? ''} ${reference?.socialBonus ?? ''} ${reference?.scienceBonus ?? ''} ${row.englishMethod} ${row.ratio} ${row.metric} ${unit?.detailedTrack ?? ''} ${unit?.campus ?? ''} ${unit?.examDomains ?? ''} ${unit?.mathChoices ?? ''} ${unit?.inquiryTypes ?? ''} ${unit?.minimum ?? ''}`,
       );
-      const matchesQuery =
-        !query ||
-        (hasDepartmentMatch
-          ? departmentIdentity.includes(query)
-          : fullSearchText.includes(query));
+      const matchesQuery = matchesQueryText(departmentIdentity, fullSearchText);
       const topDomains = highestRatioDomains(row.ratios).split('/');
       return (
         matchesQuery &&
@@ -907,7 +937,7 @@ export default function Home() {
   );
 
   const filteredScores = useMemo(() => {
-    const query = normalize(scoreQuery);
+    const terms = searchTerms(scoreQuery);
     const percentileRange = numericRange(
       scorePercentileMin,
       scorePercentileMax,
@@ -920,13 +950,8 @@ export default function Home() {
       standardRange.minimum !== null || standardRange.maximum !== null;
     const hasConvertedRange =
       convertedRange.minimum !== null || convertedRange.maximum !== null;
-    const hasDepartmentMatch = Boolean(
-      query &&
-      scoreViews.some((row) =>
-        normalize(`${displayRegion(row.r, row.u)} ${row.u} ${row.d}`).includes(
-          query,
-        ),
-      ),
+    const matchesQueryText = departmentMatcher(terms, scoreViews, (row) =>
+      normalize(`${displayRegion(row.r, row.u)} ${row.u} ${row.d}`),
     );
     const filtered = scoreViews.filter((row) => {
       const departmentIdentity = normalize(
@@ -935,11 +960,7 @@ export default function Home() {
       const fullSearchText = normalize(
         `${departmentIdentity} ${row.a} ${row.exam ?? ''} ${row.t} ${row.yearMethod?.target ?? ''} ${Object.values(row.yearMethod?.labels ?? {}).join(' ')}`,
       );
-      const matchesQuery =
-        !query ||
-        (hasDepartmentMatch
-          ? departmentIdentity.includes(query)
-          : fullSearchText.includes(query));
+      const matchesQuery = matchesQueryText(departmentIdentity, fullSearchText);
       const representativePercentile = row.p50 ?? row.p70;
       const representativeConverted = row.cv50 ?? row.cv70;
       const matchesPercentileRange =
@@ -962,7 +983,7 @@ export default function Home() {
           displayRegion(row.r, row.u) === scoreRegion) &&
         (scoreUniversity === '전체' || row.u === scoreUniversity) &&
         (scoreYear === '전체' || row.y === Number(scoreYear)) &&
-        (scoreTrack === '전체' || row.t === scoreTrack) &&
+        (scoreTrack === '전체' || row.trackCategories.some((track) => track === scoreTrack)) &&
         (!scoreGroups.length ||
           atomicAdmissionGroups(row.displayGroup).some((group) =>
             scoreGroups.includes(group.replace(/군$/, '')),
@@ -978,8 +999,8 @@ export default function Home() {
       t: (row) => row.t,
       n: (row) => row.n,
       c: (row) => row.c,
-      x: (row) => row.x,
-      add: (row) => row.add,
+      x: (row) => row.waitlistIsRank ? null : row.x,
+      add: (row) => row.waitlistIsRank ? null : row.add,
       cv50: (row) => row.cv50,
       cv70: (row) => row.cv70,
       max: (row) => row.max,
@@ -1197,6 +1218,7 @@ export default function Home() {
           '경쟁률',
           '실질경쟁률',
           '충원인원',
+          '충원합격 순위',
           '환산점수 50%',
           '환산점수 70%',
           '환산만점',
@@ -1219,8 +1241,9 @@ export default function Home() {
           row.p70,
           row.n,
           row.c,
-          row.x,
-          row.add,
+          row.waitlistIsRank ? null : row.x,
+          row.waitlistIsRank ? null : row.add,
+          row.waitlistIsRank ? row.add : null,
           row.cv50,
           row.cv70,
           row.max,
@@ -1238,105 +1261,120 @@ export default function Home() {
   if (!data) return <StatusScreen>불러오는 중입니다.</StatusScreen>;
 
   return (
-    <main className="min-h-screen">
+    <main className="admissions-dashboard min-h-screen">
       <div className="site-shell w-full px-3 py-3 sm:px-5 lg:px-6">
-        <header className="masthead">
-          <a
-            className="brand-lockup brand-home-link"
-            href={mobileBuild ? MOBILE_SITE_URL : PC_SITE_URL}
-            data-home-control
-            aria-label="라이언의 2027 정시모집 홈으로 이동"
-            onClick={(event) => {
-              event.preventDefault();
-              setTab('changes');
-            }}
-          >
-            <img
-              className="brand-logo"
-              src={ryanLogo as unknown as string}
-              alt=""
-              aria-hidden="true"
-            />
-            <div className="brand-title">
-              <h1>라이언의 2027 정시모집</h1>
-              <span className="release-version">{RELEASE_VERSION}</span>
+        <Tabs
+          value={tab}
+          orientation={sidebar ? 'vertical' : 'horizontal'}
+          onValueChange={setTab}
+          className="workspace"
+        >
+          <div className="workspace-rail">
+            <div className="workspace-rail-body">
+              <a
+                className="workspace-brand brand-lockup brand-home-link"
+                href={mobileBuild ? MOBILE_SITE_URL : PC_SITE_URL}
+                data-home-control
+                aria-label="라이언의 2027 정시모집 홈으로 이동"
+                onClick={(event) => {
+                  event.preventDefault();
+                  setTab('changes');
+                }}
+              >
+                <img
+                  className="brand-logo"
+                  src={ryanLogo as unknown as string}
+                  alt=""
+                  aria-hidden="true"
+                />
+                <div className="brand-title">
+                  <h1>라이언의 2027 정시모집</h1>
+                  <span className="release-version">{RELEASE_VERSION}</span>
+                </div>
+              </a>
+              <TabsList
+                variant="line"
+                className="tabs-list"
+                aria-label="정시모집 메뉴"
+              >
+                {WORKSPACE_TABS.map(({ value, label, icon: Icon }) => (
+                  <TabsTrigger key={value} value={value}>
+                    <Icon aria-hidden="true" />
+                    <span className="workspace-tab-label">{label}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
             </div>
-          </a>
-          <div className="header-actions">
-            <a
-              className="toolbar-button navigation-button"
-              href={mobileBuild ? PC_SITE_URL : MOBILE_SITE_URL}
-            >
-              {mobileBuild ? (
-                <Monitor aria-hidden="true" />
-              ) : (
-                <Smartphone aria-hidden="true" />
-              )}
-              {mobileBuild ? 'PC 버전' : '모바일 버전'}
-            </a>
-            <a
-              className="toolbar-button navigation-button portal-button"
-              href={ADMISSION_PORTAL_URL}
-            >
-              <House aria-hidden="true" />
-              라이언의 대입포털로 돌아가기
-            </a>
-            <details className="header-tools-menu">
-              <summary>
-                도구
-                <span className="header-tools-caret" aria-hidden="true" />
-              </summary>
-              <div>
-                <Button
-                  variant="outline"
-                  className="toolbar-button theme-button"
-                  onClick={() =>
-                    setThemeMode((current) =>
-                      current === 'light' ? 'dark' : 'light',
-                    )
-                  }
-                  aria-label={
-                    themeMode === 'light'
-                      ? '다크 모드로 전환'
-                      : '라이트 모드로 전환'
-                  }
-                >
-                  {themeMode === 'light' ? (
-                    <Moon aria-hidden="true" />
-                  ) : (
-                    <Sun aria-hidden="true" />
-                  )}
-                  {themeMode === 'light' ? '다크' : '라이트'}
-                </Button>
-                <Button
-                  variant="outline"
-                  className="toolbar-button"
-                  onClick={resetFilters}
-                >
-                  <RotateCcw />
-                  필터 초기화
-                </Button>
-                {tab !== 'sources' && (
-                  <Button
-                    className="toolbar-button primary-button"
-                    onClick={exportCurrent}
-                  >
-                    <Download />
-                    현재 결과 저장
-                  </Button>
-                )}
-              </div>
-            </details>
           </div>
-        </header>
 
-        <Tabs value={tab} onValueChange={setTab} className="workspace">
-          <TabsList variant="line" className="tabs-list">
-            <TabsTrigger value="sources">일정</TabsTrigger>
-            <TabsTrigger value="changes">2027 변동사항</TabsTrigger>
-            <TabsTrigger value="rules">2027 반영방법</TabsTrigger>
-            <TabsTrigger value="results">3개년 입시결과</TabsTrigger>
-          </TabsList>
+          <header className="masthead">
+            <span className="workspace-heading" aria-hidden="true">
+              {WORKSPACE_TABS.find(({ value }) => value === tab)?.label}
+            </span>
+            <div className="header-actions">
+              <a
+                className="toolbar-button navigation-button"
+                href={mobileBuild ? PC_SITE_URL : MOBILE_SITE_URL}
+              >
+                {mobileBuild ? (
+                  <Monitor aria-hidden="true" />
+                ) : (
+                  <Smartphone aria-hidden="true" />
+                )}
+                {mobileBuild ? 'PC 버전' : '모바일 버전'}
+              </a>
+              <a
+                className="toolbar-button navigation-button portal-button"
+                href={ADMISSION_PORTAL_URL}
+              >
+                <House aria-hidden="true" />
+                라이언의 대입포털로 돌아가기
+              </a>
+              <details className="header-tools-menu">
+                <DisclosureSummary icon={Wrench}>도구</DisclosureSummary>
+                <div>
+                  <Button
+                    variant="outline"
+                    className="toolbar-button theme-button"
+                    onClick={() =>
+                      setThemeMode((current) =>
+                        current === 'light' ? 'dark' : 'light',
+                      )
+                    }
+                    aria-label={
+                      themeMode === 'light'
+                        ? '다크 모드로 전환'
+                        : '라이트 모드로 전환'
+                    }
+                  >
+                    {themeMode === 'light' ? (
+                      <Moon aria-hidden="true" />
+                    ) : (
+                      <Sun aria-hidden="true" />
+                    )}
+                    {themeMode === 'light' ? '다크' : '라이트'}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="toolbar-button"
+                    onClick={resetFilters}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    필터 초기화
+                  </Button>
+                  {tab !== 'sources' && (
+                    <Button
+                      className="toolbar-button primary-button"
+                      onClick={exportCurrent}
+                    >
+                      <Download aria-hidden="true" />
+                      현재 결과 저장
+                    </Button>
+                  )}
+                </div>
+              </details>
+            </div>
+          </header>
 
           <TabsContent value="changes" className="tab-stack">
             <Tabs
@@ -1351,9 +1389,12 @@ export default function Home() {
                 aria-label="정시 변동 카테고리"
                 className="change-category-tabs"
               >
-                {CHANGE_SECTIONS.map(({ value, label }) => (
+                {CHANGE_SECTIONS.map(({ value, label, icon: Icon }) => (
                   <TabsTrigger key={value} value={value} aria-label={label}>
-                    <span>{label}</span>
+                    <span className="change-tab-label">
+                      <Icon aria-hidden="true" />
+                      {label}
+                    </span>
                     <span className="change-tab-count" aria-hidden="true">
                       {changeRowsBySection[value].length}
                     </span>
@@ -1426,7 +1467,7 @@ export default function Home() {
                 >
                   {value === 'quota' && (
                     <details className="change-summary-disclosure">
-                      <summary>전국 모집 요약</summary>
+                      <DisclosureSummary>전국 모집 요약</DisclosureSummary>
                       <div className="change-summary-content">
                         <section
                           className="fact-grid"
@@ -1520,7 +1561,10 @@ export default function Home() {
                                       year="2027"
                                       source={row.sources?.current}
                                     />
-                                    <ChangeContent text={row.current} />
+                                    <ChangeContent
+                                      text={row.current}
+                                      previousText={row.previous}
+                                    />
                                   </div>
                                 </div>
                               </li>
@@ -1541,7 +1585,7 @@ export default function Home() {
 
                   {value === 'other' && (
                     <details className="change-summary-disclosure change-record-disclosure">
-                      <summary>학생부 반영 사례</summary>
+                      <DisclosureSummary>학생부 반영 사례</DisclosureSummary>
                       <Table className="data-table record-table">
                         <TableHeader>
                           <TableRow>
@@ -1625,7 +1669,9 @@ export default function Home() {
                 options={profileTracks}
               />
               <details className="filter-more">
-                <summary>상세 필터</summary>
+                <DisclosureSummary icon={ListFilter}>
+                  상세 필터
+                </DisclosureSummary>
                 <div className="filter-more-grid">
                   <FilterSelect
                     label="모집전형"
@@ -1704,7 +1750,7 @@ export default function Home() {
             </FilterPanel>
 
             <details className="analysis-disclosure">
-              <summary>조건 분석</summary>
+              <DisclosureSummary>조건 분석</DisclosureSummary>
               <section className="method-analysis" aria-live="polite">
                 <strong>{profileAnalysis.title}</strong>
                 {profileAnalysis.items.map((item) => (
@@ -1919,7 +1965,9 @@ export default function Home() {
                 options={scoreTracks}
               />
               <details className="filter-more">
-                <summary>상세 필터</summary>
+                <DisclosureSummary icon={ListFilter}>
+                  상세 필터
+                </DisclosureSummary>
                 <div className="filter-more-grid">
                   <GroupCheckboxFilter
                     values={scoreGroups}
@@ -2123,17 +2171,24 @@ export default function Home() {
                               <CompactSortValue
                                 label="실질경쟁률"
                                 column="x"
-                                value={compactFixedNumber(row.x, ':1')}
+                                value={compactFixedNumber(row.waitlistIsRank ? null : row.x, ':1')}
                                 sort={scoreSort}
                                 onSort={setScoreSort}
                               />
-                              <CompactSortValue
-                                label="충원인원"
-                                column="add"
-                                value={compactNumber(row.add)}
-                                sort={scoreSort}
-                                onSort={setScoreSort}
-                              />
+                              {row.waitlistIsRank ? (
+                                <CompactStaticValue
+                                  label="충원합격 순위"
+                                  value={compactNumber(row.add)}
+                                />
+                              ) : (
+                                <CompactSortValue
+                                  label="충원인원"
+                                  column="add"
+                                  value={compactNumber(row.add)}
+                                  sort={scoreSort}
+                                  onSort={setScoreSort}
+                                />
+                              )}
                               <CompactStaticValue
                                 label={maximumLabel('환산만점', row)}
                                 value={compactFixedNumber(row.max, '점')}
@@ -2185,17 +2240,29 @@ export default function Home() {
                               </p>
                               <p>
                                 <strong>적용 범위</strong>
-                                <span>{row.yearMethod?.target ?? '—'}</span>
+                                <span>
+                                  {row.yearMethod?.target ??
+                                    '해당 학년도 모집요강 확인 필요'}
+                                </span>
                               </p>
+                              {row.yearMethod?.note && (
+                                <p>
+                                  <strong>반영 방식</strong>
+                                  <span>{row.yearMethod.note}</span>
+                                </p>
+                              )}
                               {row.missingReason && (
                                 <p>
-                                  <strong>미공개 사유</strong>
+                                  <strong>{row.missingReason.includes('출처별 발표값을 대조') ? '자료 확인 중' : '미공개 사유'}</strong>
                                   <span>{row.missingReason}</span>
                                 </p>
                               )}
                               {row.yearMethod?.source && (
                                 <a
-                                  href={row.yearMethod.source}
+                                  href={
+                                    row.yearMethod.officialSource ??
+                                    row.yearMethod.source
+                                  }
                                   target="_blank"
                                   rel="noreferrer"
                                 >
@@ -2379,11 +2446,14 @@ export default function Home() {
             />
             <DetailNumber
               label="실질경쟁률"
-              value={selectedScore.x}
+              value={selectedScore.waitlistIsRank ? null : selectedScore.x}
               suffix=":1"
               fixedDecimals
             />
-            <DetailNumber label="충원" value={selectedScore.add} />
+            <DetailNumber
+              label={selectedScore.waitlistIsRank ? '충원합격 순위' : '충원인원'}
+              value={selectedScore.add}
+            />
             <DetailNumber
               label="환산점수 50%"
               value={selectedScore.cv50}
@@ -2426,11 +2496,23 @@ export default function Home() {
           />
           {selectedScore.missingReason && (
             <DetailBlock
-              title="미공개 사유"
+              title={selectedScore.missingReason.includes('출처별 발표값을 대조') ? '자료 확인 중' : '미공개 사유'}
               text={selectedScore.missingReason}
             />
           )}
           <div className="dialog-links">
+            {selectedScore.yearMethod?.source && (
+              <a
+                href={
+                  selectedScore.yearMethod.officialSource ??
+                  selectedScore.yearMethod.source
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {selectedScore.y}학년도 전형기준 <ExternalLink />
+              </a>
+            )}
             {selectedScore.admission && (
               <a
                 href={selectedScore.admission}
@@ -2502,16 +2584,92 @@ function ChangeYear({ year, source }: { year: string; source?: string }) {
   );
 }
 
-function ChangeContent({ text }: { text: string }) {
+// Keep quantities such as "1,025.50점" together when comparing the two years.
+const CHANGE_WORD = /[+-]?\d+(?:,\d{3})*(?:\.\d+)?(?:%|명|점)?|\p{L}+/gu;
+
+function changedWordIndexes(previous: string, current: string[]) {
+  const before = previous.match(CHANGE_WORD) ?? [];
+  const lengths = Array.from(
+    { length: before.length + 1 },
+    () => new Uint16Array(current.length + 1),
+  );
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = current.length - 1; j >= 0; j--) {
+      lengths[i][j] =
+        before[i] === current[j]
+          ? lengths[i + 1][j + 1] + 1
+          : Math.max(lengths[i + 1][j], lengths[i][j + 1]);
+    }
+  }
+  const changed = new Set(current.map((_, index) => index));
+  let i = 0;
+  let j = 0;
+  while (i < before.length && j < current.length) {
+    if (before[i] === current[j]) {
+      changed.delete(j);
+      i++;
+      j++;
+    } else if (lengths[i + 1][j] >= lengths[i][j + 1]) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return changed;
+}
+
+function ChangeContent({
+  text,
+  previousText,
+}: {
+  text: string;
+  previousText?: string;
+}) {
   const lines = text
     .split(/\s*(?=※)|\s*;\s*|\s+\/\s+(?=[가-힣])/)
     .map((line) => line.trim())
     .filter(Boolean);
+  const wordsByLine = lines.map((line) => [...line.matchAll(CHANGE_WORD)]);
+  const changed =
+    previousText === undefined
+      ? new Set<number>()
+      : changedWordIndexes(
+          previousText,
+          wordsByLine.flatMap((words) => words.map(([word]) => word)),
+        );
+  let wordIndex = 0;
   return (
     <div className="change-content">
-      {lines.map((line, index) => (
-        <p key={`${index}-${line}`}>{line}</p>
-      ))}
+      {lines.map((line, index) => {
+        const highlights: { start: number; end: number }[] = [];
+        for (const word of wordsByLine[index]) {
+          if (!changed.has(wordIndex++)) continue;
+          const last = highlights.at(-1);
+          const start = word.index;
+          const end = start + word[0].length;
+          if (last && /^\s*$/.test(line.slice(last.end, start))) {
+            last.end = end;
+          } else {
+            highlights.push({ start, end });
+          }
+        }
+        let offset = 0;
+        return (
+          <p key={`${index}-${line}`}>
+            {highlights.map(({ start, end }) => {
+              const preceding = line.slice(offset, start);
+              offset = end;
+              return (
+                <Fragment key={start}>
+                  {preceding}
+                  <mark>{line.slice(start, end)}</mark>
+                </Fragment>
+              );
+            })}
+            {line.slice(offset)}
+          </p>
+        );
+      })}
     </div>
   );
 }
@@ -2758,6 +2916,26 @@ function FilterPanel({
     >
       {children}
     </section>
+  );
+}
+
+function DisclosureSummary({
+  children,
+  icon: Icon,
+}: {
+  children: ReactNode;
+  icon?: LucideIcon;
+}) {
+  return (
+    <summary className="disclosure-trigger">
+      {Icon && <Icon className="disclosure-leading-icon" aria-hidden="true" />}
+      <span>{children}</span>
+      <ChevronDown
+        className="disclosure-chevron"
+        strokeWidth={2.5}
+        aria-hidden="true"
+      />
+    </summary>
   );
 }
 
@@ -3504,8 +3682,10 @@ function unique(values: string[]) {
 }
 
 function scoreTrackCategory(
-  row: Pick<ScoreRow, 'u' | 'd' | 't'>,
+  row: Pick<ScoreRow, 'u' | 'd' | 't' | 'officialTrack'>,
 ): TrackCategory {
+  if (row.officialTrack) return row.officialTrack;
+
   const department = normalize(row.d);
   const sourceTrack = normalize(row.t);
   if (
@@ -3597,7 +3777,11 @@ function releaseSafeScoreRows(rows: ScoreRow[]) {
     .filter((row) => !FULL_ROW_QUARANTINE_IDS.has(row.id))
     .map((row) => {
       const suppressScoreFields = SCORE_FIELDS_ONLY_SUPPRESSION_IDS.has(row.id);
-      const suppressMethod = METHOD_DISPLAY_SUPPRESSION_IDS.has(row.id);
+      const reverifiedMethod =
+        row.yearMethod?.year === row.y &&
+        Boolean(row.yearMethod?.officialSource);
+      const suppressMethod =
+        METHOD_DISPLAY_SUPPRESSION_IDS.has(row.id) && !reverifiedMethod;
       if (!suppressScoreFields && !suppressMethod) return row;
       return {
         ...row,
@@ -9036,6 +9220,26 @@ function normalize(value: string) {
   return value.toLowerCase().replace(/\s+/g, '');
 }
 
+function searchTerms(value: string) {
+  return value.trim().split(/\s+/).filter(Boolean).map(normalize);
+}
+
+// 대학과 전공 사이에 학부명이 있을 수 있다. 학과명은 공통 요강의 타 학과 언급과 구분한다.
+function departmentMatcher<T>(terms: string[], rows: T[], identity: (row: T) => string) {
+  const indexed = terms.length ? rows.map(identity) : [];
+  // 의예과 검색에서 한의예과·치의예과·수의예과는 별도 전공으로 취급한다.
+  const matchers = terms.map((term) => {
+    if (term === '의예' || term === '의예과' || term === '의학과') {
+      const pattern = new RegExp(`(?:^|[^한치수])${term}`);
+      return (text: string) => pattern.test(text);
+    }
+    return (text: string) => text.includes(term);
+  });
+  const fields = matchers.map((matches) => ({ matches, inName: indexed.some(matches) }));
+  return (name: string, fullText: string) =>
+    fields.every(({ matches, inName }) => matches(inName ? name : fullText));
+}
+
 function numericRange(minimum: string, maximum: string) {
   const parse = (value: string) => {
     if (!value.trim()) return null;
@@ -9123,7 +9327,8 @@ function compactFixedNumber(
 }
 
 function isInferredMaximum(row: Pick<ScoreRow, 'max' | 'maxSource'>) {
-  return row.max !== null && Boolean(row.maxSource?.trim());
+  // A dated guide or result table can be an explicit source for the scale.
+  return row.max !== null && /대학어디가.*환산만점 일치|추론|추정/.test(row.maxSource ?? '');
 }
 
 function maximumLabel(label: string, row: Pick<ScoreRow, 'max' | 'maxSource'>) {
@@ -9294,7 +9499,7 @@ function attach2026ResultSummaries(methods: MethodView[], scores: ScoreRow[]) {
   const assignedRows = new Map<string, ScoreRow[]>();
 
   scores
-    .filter((score) => score.y === 2026)
+    .filter((score) => score.y === 2026 && score.u !== '강원대(삼척)')
     .forEach((score) => {
       const profileName = SCORE_PROFILE_ALIASES[score.u] ?? score.u;
       const universityMethods = methodsByUniversity.get(profileName) ?? [];
@@ -9402,13 +9607,25 @@ function splitMethodsByDepartment(
         .size > 1
     )
       return [];
-    const method = ranked[0]?.method;
-    if (!method) return [];
+    const rankedMethod = ranked[0]?.method;
+    if (!rankedMethod) return [];
+    const method = unit.unitReference && rankedMethod.reference2027
+      ? {
+          ...rankedMethod,
+          reference2027: { ...rankedMethod.reference2027, ...unit.unitReference },
+          ratios: { ...rankedMethod.ratios, history: '응시 필수' },
+          bonusDetail: unit.unitReference.note,
+          trackName: unit.unitReference.trackLabel,
+          referenceLegacyMethods: [],
+        }
+      : rankedMethod;
     usedMethodIds.add(method.rowId);
 
+    const isSamcheokUnit = unit.u === '강원대' && /삼척|도계/.test(unit.campus || unit.sourceUniversity);
     const exactResults = (scoresByUniversity.get(unit.u) ?? []).filter(
       (score) =>
         score.y === 2026 &&
+        (unit.u !== '강원대' || (score.u === '강원대(삼척)') === isSamcheokUnit) &&
         normalize(score.d) === normalize(unit.department) &&
         (!score.g ||
           atomicAdmissionGroups(unit.admissionGroup).includes(
@@ -9638,6 +9855,7 @@ function splitMethodsByHistoricalDepartment(
   const latestRowsByUniversity = new Map<string, ScoreRow[]>();
   const scoreGroups = new Map<string, ScoreRow[]>();
   scores.forEach((score) => {
+    if (score.u === '강원대(삼척)') return;
     const profileName = SCORE_PROFILE_ALIASES[score.u] ?? score.u;
     const rows = scoreGroups.get(profileName) ?? [];
     rows.push(score);
@@ -10155,6 +10373,9 @@ function scoreTrackRank(scoreTrack: string, methodTrack: string) {
 }
 
 function scoreStudentRecord(score: ScoreView) {
+  const verified = score.yearMethod?.studentRecord;
+  if (verified === null) return '미반영';
+  if (verified) return `${verified.mode} ${verified.rate}%`;
   if (score.sb === true) return '반영';
   if (score.sb === false) return '미반영';
   return '미기재';
@@ -10189,8 +10410,8 @@ function historicalRatioNumber(
 ) {
   const label = historicalRatioLabel(method, domain);
   if (label.startsWith('(') || label.includes('/')) return null;
-  const match = label.match(/\d+(?:\.\d+)?/);
-  return match ? Number(match[0]) : null;
+  const match = label.match(/^(\d+(?:\.\d+)?)\s*%/);
+  return match ? Number(match[1]) : null;
 }
 
 function historicalRatioTone(
@@ -10213,14 +10434,20 @@ function historicalRatioTone(
 }
 
 function historicalMethodText(method?: ScoreRow['yearMethod']) {
-  if (!historicalMethodIsUsable(method)) return '—';
+  if (!historicalMethodIsUsable(method))
+    return '해당 학년도 모집요강 확인 필요';
+  if (method?.note?.trim()) return method.note;
   const labels: [DomainKey, string][] = [
     ['korean', '국어'],
     ['math', '수학'],
     ['english', '영어'],
     ['inquiry', '탐구'],
   ];
-  const ratios = labels
+  const shown = labels.filter(
+    ([domain]) => historicalRatioLabel(method, domain) !== '—',
+  );
+  if (!shown.length) return '해당 학년도 모집요강 확인 필요';
+  const ratios = shown
     .map(
       ([domain, label]) => `${label} ${historicalRatioLabel(method, domain)}`,
     )
