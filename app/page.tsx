@@ -1363,7 +1363,7 @@ export default function Home() {
                 href={ADMISSION_PORTAL_URL}
               >
                 <House aria-hidden="true" />
-                라이언의 대입포털로 돌아가기
+                자체 대입 포털
               </a>
               <details className="header-tools-menu">
                 <DisclosureSummary icon={Wrench}>도구</DisclosureSummary>

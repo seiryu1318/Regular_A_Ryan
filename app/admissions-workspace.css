@@ -760,3 +760,47 @@
     display: none;
   }
 }
+
+.admissions-dashboard .workspace > .masthead .header-actions :is(.navigation-button, .header-tools-menu > summary) {
+  height: 42px;
+  gap: 5px;
+  padding-inline: 10px;
+  white-space: nowrap;
+  justify-content: center;
+}
+.admissions-dashboard .workspace > .masthead .header-actions .navigation-button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+@media (max-width: 540px) {
+  .admissions-dashboard .workspace > .masthead .header-actions {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .admissions-dashboard .workspace > .masthead .header-actions > :is(.navigation-button, .header-tools-menu) {
+    width: auto;
+    flex: 1 0 auto;
+  }
+  .admissions-dashboard .workspace > .masthead .header-actions :is(.navigation-button, .header-tools-menu > summary) {
+    font-size: clamp(12px, 3.4vw, 14px);
+    padding-inline: 4px;
+    gap: 3px;
+  }
+}
+html.mobile-build .admissions-dashboard .workspace > .masthead .header-actions {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+html.mobile-build .admissions-dashboard .workspace > .masthead .header-actions > :is(.navigation-button, .header-tools-menu) {
+    width: auto;
+    flex: 1 0 auto;
+  }
+html.mobile-build .admissions-dashboard .workspace > .masthead .header-actions :is(.navigation-button, .header-tools-menu > summary) {
+    font-size: clamp(12px, 3.4vw, 14px);
+    padding-inline: 4px;
+    gap: 3px;
+  }
+
